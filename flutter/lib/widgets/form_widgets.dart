@@ -124,7 +124,8 @@ class FileRow extends StatelessWidget {
 }
 
 Future<String?> pickFile({FileType type = FileType.any}) async {
-  final result = await FilePicker.platform.pickFiles(type: type);
-  if (result == null || result.files.isEmpty) return null;
-  return result.files.single.path;
+  // file_picker v13: static pickFile() returns a single PlatformFile? and
+  // an empty/null result means the user cancelled.
+  final file = await FilePicker.pickFile(type: type);
+  return file?.path;
 }
