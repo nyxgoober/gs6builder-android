@@ -104,6 +104,22 @@ class _HyoshiHomeState extends State<HyoshiHome> {
     setState(() => _tab = index);
   }
 
+  void _showMissing(BuildContext context, List<String> missing) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Missing fields'),
+        content: Text(missing.map((field) => '• $field').join('\n')),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -111,7 +127,8 @@ class _HyoshiHomeState extends State<HyoshiHome> {
       builder: (context, _) {
         final useGlass = widget.controller.setting<bool>('glass_bar', true);
         return GlassScaffold(
-          appBar: GlassAppBar(title: const Text('Hyoshi')),
+          // The large page headings replace the small top app bar.
+          appBar: null,
           bottomBar: useGlass
               ? GlassTabBar.bottom(
                   selectedIndex: _tab,
@@ -135,7 +152,6 @@ class _HyoshiHomeState extends State<HyoshiHome> {
           body: NotificationListener<ScrollNotification>(
             onNotification: _chrome.handleScroll,
             child: SafeArea(
-              top: false,
               child: Padding(
                 // Keep the last list row clear of the floating navbar.
                 padding: const EdgeInsets.only(bottom: 112),
@@ -152,11 +168,38 @@ class _HyoshiHomeState extends State<HyoshiHome> {
                     ),
                     if (widget.controller.busy)
                       _ProgressOverlay(status: widget.controller.status),
+                    // Floating actions, like the original app: they stay
+                    // above the navbar on every page.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: widget.controller.busy ||
+                                      !widget.controller.ready
+                                  ? null
+                                  : () => widget.controller.run('build_zip'),
+                              child: const Text('Build zip'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _CompileButton(
+                              controller: widget.controller,
+                              onMissing: _showMissing,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     if (widget.controller.error != null)
                       Positioned(
                         left: 16,
                         right: 16,
-                        bottom: 16,
+                        bottom: 68,
                         child: HyoshiGlassSurface(
                           padding: const EdgeInsets.all(16),
                           child: Text(widget.controller.error ?? ''),
@@ -197,6 +240,37 @@ class _ProgressOverlay extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CompileButton extends StatelessWidget {
+  const _CompileButton({required this.controller, required this.onMissing});
+
+  final HyoshiController controller;
+  final void Function(BuildContext, List<String>) onMissing;
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = controller.missingFields;
+    final theme = Theme.of(context);
+    return FilledButton(
+      style: missing.isEmpty
+          ? null
+          : FilledButton.styleFrom(
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              foregroundColor: theme.colorScheme.onSurface,
+            ),
+      onPressed: controller.busy
+          ? null
+          : () {
+              if (missing.isEmpty) {
+                controller.run('compile_chart');
+              } else {
+                onMissing(context, missing);
+              }
+            },
+      child: const Text('Compile'),
     );
   }
 }

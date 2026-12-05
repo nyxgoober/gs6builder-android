@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_controller.dart';
 import '../glass/glass.dart';
 import '../widgets/form_widgets.dart';
+import '../widgets/page_scaffold.dart';
 
 class MetadataPage extends StatelessWidget {
   const MetadataPage({super.key, required this.controller});
@@ -22,8 +23,10 @@ class MetadataPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    return HyoshiPage(
+      title: 'Metadata',
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: <Widget>[
         const SectionTitle('Song'),
         for (final key in <String>['title', 'artist', 'charter'])
@@ -170,6 +173,6 @@ class MetadataPage extends StatelessWidget {
           onPressed: controller.addAltVocal,
         ),
       ],
-    );
+    ));
   }
 }

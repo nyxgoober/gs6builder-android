@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_controller.dart';
 import '../glass/glass.dart';
 import '../widgets/form_widgets.dart';
+import '../widgets/page_scaffold.dart';
 
 class FilesPage extends StatelessWidget {
   const FilesPage({super.key, required this.controller});
@@ -22,8 +23,10 @@ class FilesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final charts = controller.charts;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    return HyoshiPage(
+      title: 'Files',
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: <Widget>[
         const SectionTitle('Assets'),
         FileRow(
@@ -95,28 +98,7 @@ class FilesPage extends StatelessWidget {
           onPressed: controller.addChart,
         ),
         const SizedBox(height: 20),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: FilledButton(
-                onPressed: controller.busy
-                    ? null
-                    : () => controller.run('build_zip'),
-                child: const Text('Build zip'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton(
-                onPressed: controller.busy
-                    ? null
-                    : () => controller.run('compile_chart'),
-                child: const Text('Compile'),
-              ),
-            ),
-          ],
-        ),
       ],
-    );
+    ));
   }
 }

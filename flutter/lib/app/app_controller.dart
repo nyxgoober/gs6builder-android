@@ -129,6 +129,22 @@ class HyoshiController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fields the Python core needs before a compile makes sense.
+  List<String> get missingFields {
+    final missing = <String>[];
+    if (str('title').trim().isEmpty) missing.add('Title');
+    if (str('jacket').isEmpty) missing.add('Jacket');
+    if (str('track').isEmpty) missing.add('Track');
+    if (charts.isEmpty ||
+        charts.every((row) => '${(row as Map)['path'] ?? ''}'.isEmpty)) {
+      missing.add('At least one chart');
+    }
+    if (str('identifier').trim().isEmpty) missing.add('Identifier');
+    return missing;
+  }
+
+  bool get ready => str('title').trim().isNotEmpty && str('track').isNotEmpty;
+
   Future<void> regenerateIdentifier() async {
     final decoded = jsonDecode(await bridge.call('new_uuid'));
     set('identifier', (decoded as Map)['id'] ?? '');

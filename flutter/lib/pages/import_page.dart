@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_controller.dart';
 import '../glass/glass.dart';
 import '../widgets/form_widgets.dart';
+import '../widgets/page_scaffold.dart';
 
 /// Import entry point. The Python side owns the actual level download and zip
 /// parsing; this page only collects the input and hands it to the bridge.
@@ -45,8 +46,10 @@ class _ImportPageState extends State<ImportPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    return HyoshiPage(
+      title: 'Import',
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: <Widget>[
         const SectionTitle('Project zip'),
         const HyoshiGlassSurface(
@@ -92,6 +95,6 @@ class _ImportPageState extends State<ImportPage> {
           onPressed: widget.controller.busy ? null : _importLink,
         ),
       ],
-    );
+    ));
   }
 }
