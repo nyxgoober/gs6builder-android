@@ -1,178 +1,125 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_controller.dart';
-import '../glass/glass.dart';
-import '../widgets/form_widgets.dart';
-import '../widgets/page_scaffold.dart';
+import '../widgets/m_kit.dart';
 
 class MetadataPage extends StatelessWidget {
-  const MetadataPage({super.key, required this.controller});
+  const MetadataPage({
+    super.key,
+    required this.controller,
+    required this.scroll,
+    required this.bottomPad,
+  });
 
   final HyoshiController controller;
+  final ScrollController scroll;
+  final double bottomPad;
 
-  Future<void> _pickMv(int index) async {
-    final path = await pickFile();
-    if (path != null) controller.setMv(index, 'path', path);
-  }
-
-  Future<void> _pickAlt(String key, int index) async {
-    final path = await pickFile();
-    if (path != null) controller.setAltVocal(index, key, path);
+  Widget _field(
+    String label,
+    String key, {
+    String? hint,
+    bool number = false,
+  }) {
+    return MTextField(
+      value: controller.str(key),
+      label: label,
+      hint: hint,
+      number: number,
+      onChanged: (v) => controller.set(key, v),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return HyoshiPage(
+    final c = controller;
+    return MPage(
       title: 'Metadata',
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      scroll: scroll,
+      bottomPad: bottomPad,
       children: <Widget>[
-        const SectionTitle('Song'),
-        for (final key in <String>['title', 'artist', 'charter'])
-          LabeledField(
-            label: key,
-            value: controller.str(key),
-            onChanged: (value) => controller.set(key, value),
-          ),
-        for (final key in <String>[
-          'lyricist',
-          'composer',
-          'arranger',
-          'vocals',
-          'collab',
-          'original',
-        ])
-          LabeledField(
-            label: key,
-            value: controller.str(key),
-            onChanged: (value) => controller.set(key, value),
-          ),
-        HyoshiGlassSurface(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: SwitchListTile(
-            title: const Text('Full-length song'),
-            value: controller.flag('is_full'),
-            onChanged: (value) => controller.set('is_full', value),
-          ),
-        ),
-        const SectionTitle('Offsets'),
-        LabeledField(
-          label: 'Chart offset (ms)',
-          value: '${controller.number('offset_ms')}',
-          keyboardType: TextInputType.number,
-          onChanged: (value) => controller.setNumberText('offset_ms', value),
-        ),
-        LabeledField(
-          label: 'Music video offset (ms)',
-          value: '${controller.number('mv_offset_ms')}',
-          keyboardType: TextInputType.number,
-          onChanged: (value) => controller.setNumberText('mv_offset_ms', value),
-        ),
-        const SectionTitle('Identifier'),
-        LabeledField(
-          label: 'Chart identifier',
-          value: controller.str('identifier'),
-          onChanged: (value) => controller.set('identifier', value),
-        ),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: OutlinedButton(
-                onPressed: controller.regenerateIdentifier,
-                child: const Text('Regenerate'),
-              ),
+        MSection(
+          title: 'Credits',
+          rows: <Widget>[
+            MPad(
+              children: <Widget>[
+                _field('Title*', 'title'),
+                _field('Charter*', 'charter'),
+                _field('Lyricist*', 'lyricist'),
+                _field('Composer*', 'composer'),
+                _field('Arranger*', 'arranger'),
+                _field('Artist*', 'artist'),
+                _field('Vocals*', 'vocals'),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () {
-                  final id = controller.str('identifier');
-                  if (id.isNotEmpty) {
-                    Clipboard.setData(ClipboardData(text: id));
-                  }
-                },
-                child: const Text('Copy'),
-              ),
+            MSwitchRow(
+              title: 'Full-length',
+              summary: 'Not a game-size cut',
+              value: c.flag('is_full'),
+              onChanged: (v) => c.set('is_full', v),
             ),
           ],
         ),
-        const SectionTitle('Music videos'),
-        for (var i = 0; i < controller.mvs.length; i++)
-          HyoshiGlassSurface(
-            padding: const EdgeInsets.all(12),
-            margin: const EdgeInsets.only(bottom: 10),
-            child: Column(
+        MSection(
+          title: 'Timing & links',
+          rows: <Widget>[
+            MPad(
               children: <Widget>[
-                DropdownButton<String>(
-                  value: (controller.mvs[i] as Map)['kind'] as String? ?? 'ogmv',
-                  isExpanded: true,
-                  items: const <DropdownMenuItem<String>>[
-                    DropdownMenuItem<String>(value: 'ogmv', child: Text('ogmv')),
-                    DropdownMenuItem<String>(value: '2dmv', child: Text('2dmv')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) controller.setMv(i, 'kind', value);
-                  },
+                _field(
+                  'offset_ms',
+                  'offset_ms',
+                  hint: 'Global chart timing offset (applies to all difficulties)',
+                  number: true,
                 ),
-                FileRow(
-                  label: 'Video',
-                  path: '${(controller.mvs[i] as Map)['path'] ?? ''}',
-                  onPick: () => _pickMv(i),
+                _field(
+                  'additional_mv_offset_ms',
+                  'mv_offset_ms',
+                  hint: 'Global extra MV offset',
+                  number: true,
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => controller.removeMv(i),
-                    child: const Text('Remove'),
-                  ),
-                ),
+                _field('original (URL)', 'original', hint: 'Optional'),
+                _field('Collab (optional)', 'collab'),
               ],
             ),
-          ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Add music video'),
-          onPressed: controller.addMv,
+          ],
         ),
-        const SectionTitle('Alternate vocals'),
-        for (var i = 0; i < controller.altVocals.length; i++)
-          HyoshiGlassSurface(
-            padding: const EdgeInsets.all(12),
-            margin: const EdgeInsets.only(bottom: 10),
-            child: Column(
+        MSection(
+          title: 'Identity',
+          rows: <Widget>[
+            MPad(
               children: <Widget>[
-                LabeledField(
-                  label: 'Name',
-                  value: '${(controller.altVocals[i] as Map)['name'] ?? ''}',
-                  onChanged: (value) => controller.setAltVocal(i, 'name', value),
+                const MHint(
+                  'This identifier uniquely names the chart. Re-exporting with '
+                  'the same identifier updates that chart in the game instead '
+                  'of adding a duplicate. Keep it after your first export. You '
+                  "may paste your own: two valid v4 UUIDs joined by '_'.",
                 ),
-                FileRow(
-                  label: 'Audio',
-                  path: '${(controller.altVocals[i] as Map)['audio'] ?? ''}',
-                  onPick: () => _pickAlt('audio', i),
+                MTextField(
+                  value: c.str('identifier'),
+                  onChanged: (v) => c.set('identifier', v),
                 ),
-                FileRow(
-                  label: 'Preview',
-                  path: '${(controller.altVocals[i] as Map)['preview'] ?? ''}',
-                  onPick: () => _pickAlt('preview', i),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => controller.removeAltVocal(i),
-                    child: const Text('Remove'),
-                  ),
+                Row(
+                  spacing: 8,
+                  children: <Widget>[
+                    Expanded(
+                      child: MButton(
+                        onPressed: c.regenerateIdentifier,
+                        child: const Text('Regenerate'),
+                      ),
+                    ),
+                    Expanded(
+                      child: MButton(
+                        onPressed: c.copyIdentifier,
+                        child: const Text('Copy'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Add alternate vocal'),
-          onPressed: controller.addAltVocal,
+          ],
         ),
       ],
-    ));
+    );
   }
 }

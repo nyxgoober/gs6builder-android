@@ -15,8 +15,12 @@ dependencies:
   # MIT-licensed shader glass and navigation widgets. See docs/THIRD_PARTY.md.
   liquid_glass_widgets: ^1.25.2
   file_picker: ^13.4.1
-  # Wallpaper/accent-derived Material colors (Android 12+ and desktop).
+  # Wallpaper-based ("Dynamic color") scheme on Android 12+.
   dynamic_color: ^2.1.0
+  # Persists the Settings page.
+  shared_preferences: ^2.5.3
+  # Opens the release page from "Check for updates".
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -24,9 +28,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: Intern
-      fonts:
-        - asset: assets/fonts/intern_variable.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/inter_variable.ttf
+    - family: Intern
+      fonts:
+        - asset: assets/fonts/intern_variable.ttf

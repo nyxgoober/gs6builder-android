@@ -1,104 +1,236 @@
+import 'package:file_picker/file_picker.dart' show FileType;
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_controller.dart';
-import '../glass/glass.dart';
-import '../widgets/form_widgets.dart';
-import '../widgets/page_scaffold.dart';
+import '../widgets/m_kit.dart';
 
 class FilesPage extends StatelessWidget {
-  const FilesPage({super.key, required this.controller});
+  const FilesPage({
+    super.key,
+    required this.controller,
+    required this.scroll,
+    required this.bottomPad,
+  });
 
   final HyoshiController controller;
-
-  Future<void> _pick(String key) async {
-    final path = await pickFile();
-    if (path != null) controller.set(key, path);
-  }
-
-  Future<void> _pickChart(int index) async {
-    final path = await pickFile();
-    if (path != null) controller.setChart(index, 'path', path);
-  }
+  final ScrollController scroll;
+  final double bottomPad;
 
   @override
   Widget build(BuildContext context) {
-    final charts = controller.charts;
-    return HyoshiPage(
+    final c = controller;
+    return MPage(
       title: 'Files',
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      scroll: scroll,
+      bottomPad: bottomPad,
       children: <Widget>[
-        const SectionTitle('Assets'),
-        FileRow(
-          label: 'Jacket',
-          path: controller.str('jacket'),
-          onPick: () => _pick('jacket'),
-        ),
-        FileRow(
-          label: 'Track',
-          path: controller.str('track'),
-          onPick: () => _pick('track'),
-        ),
-        FileRow(
-          label: 'Preview (max 45 s)',
-          path: controller.str('track_pre'),
-          onPick: () => _pick('track_pre'),
-        ),
-        const SectionTitle('Charts'),
-        for (var i = 0; i < charts.length; i++)
-          HyoshiGlassSurface(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        MSection(
+          title: 'Song files',
+          rows: <Widget>[
+            MPad(
               children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: DropdownButton<String>(
-                        value: (charts[i] as Map)['difficulty'] as String? ?? 'normal',
-                        isExpanded: true,
-                        items: <DropdownMenuItem<String>>[
-                          for (final d in difficulties)
-                            DropdownMenuItem<String>(value: d, child: Text(d)),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            controller.setChart(i, 'difficulty', value);
-                          }
-                        },
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: charts.length > 1
-                          ? () => controller.removeChart(i)
-                          : null,
-                    ),
-                  ],
+                MFileRow(
+                  label: 'Jacket (image)*',
+                  path: c.str('jacket'),
+                  onPick: () => c.pick(FileType.image, (p) => c.set('jacket', p)),
                 ),
-                LabeledField(
-                  label: 'Level (1-99)',
-                  value: '${(charts[i] as Map)['level'] ?? 1}',
-                  keyboardType: TextInputType.number,
-                  onChanged: (value) =>
-                      controller.setChart(i, 'level', int.tryParse(value) ?? 1),
+                MFileRow(
+                  label: 'Audio track*',
+                  path: c.str('track'),
+                  onPick: () => c.pick(FileType.audio, (p) => c.set('track', p)),
                 ),
-                FileRow(
-                  label: 'Chart file',
-                  path: '${(charts[i] as Map)['path'] ?? ''}',
-                  onPick: () => _pickChart(i),
+                MFileRow(
+                  label: 'Preview audio (≤ 45 s)*',
+                  path: c.str('track_pre'),
+                  onPick: () =>
+                      c.pick(FileType.audio, (p) => c.set('track_pre', p)),
                 ),
               ],
             ),
-          ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Add difficulty'),
-          onPressed: controller.addChart,
+          ],
         ),
-        const SizedBox(height: 20),
+        MSection(
+          title: 'Music videos (optional, up to 2)',
+          rows: <Widget>[
+            for (final mv in c.mvs) ...<Widget>[
+              MChoice(
+                title: 'Type',
+                value: '${mv['kind']}',
+                options: kMvTypes,
+                onSelect: (v) => c.setRow(mv, 'kind', v),
+              ),
+              MPad(
+                key: ObjectKey(mv),
+                children: <Widget>[
+                  MFileRow(
+                    path: '${mv['path'] ?? ''}',
+                    onPick: () =>
+                        c.pick(FileType.video, (p) => c.setRow(mv, 'path', p)),
+                    onClear: () => c.removeMv(mv),
+                  ),
+                ],
+              ),
+            ],
+            if (c.mvs.length < kMaxMvs)
+              MPad(
+                children: <Widget>[
+                  MButton(
+                    onPressed: c.addMv,
+                    child: const Text('+ Add music video'),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        MSection(
+          title: 'Charts',
+          rows: <Widget>[
+            const MPad(
+              children: <Widget>[
+                MHint(
+                  'Formats: .sus, .usc, Next SEKAI / Chart Cyanvas LevelData '
+                  '(.json, .json.gz, .nsld). Combo is automatic.',
+                ),
+              ],
+            ),
+            for (final chart in c.charts) ...<Widget>[
+              MChoice(
+                title: 'Difficulty',
+                value: '${chart['difficulty']}',
+                options: kDifficulties,
+                onSelect: (v) => c.setRow(chart, 'difficulty', v),
+              ),
+              MPad(
+                key: ObjectKey(chart),
+                children: <Widget>[
+                  MTextField(
+                    value: '${chart['level'] ?? '1'}',
+                    label: 'Level 1–99',
+                    number: true,
+                    onChanged: (v) => c.setRow(chart, 'level', v),
+                  ),
+                  MHint('combo ${chart['combo'] ?? '-'}'),
+                  MFileRow(
+                    label: 'Chart file',
+                    path: '${chart['path'] ?? ''}',
+                    onPick: () => c.pickChart(chart),
+                    onClear: () => c.removeChart(chart),
+                  ),
+                ],
+              ),
+            ],
+            if (c.charts.length < kMaxCharts)
+              MPad(
+                children: <Widget>[
+                  MButton(
+                    onPressed: c.addChart,
+                    child: const Text('+ Add chart'),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        MSection(
+          title: 'Vocals',
+          rows: <Widget>[
+            MPad(
+              children: <Widget>[
+                const MHint(
+                  'Alt vocals (covers). Leave empty for a single-vocal song. '
+                  'If you add alt vocals, name the DEFAULT vocal first (it '
+                  'uses the main track + jacket).',
+                ),
+                MTextField(
+                  value: c.str('default_vocal_name'),
+                  label: 'Default vocal name',
+                  onChanged: (v) => c.set('default_vocal_name', v),
+                ),
+              ],
+            ),
+            MChoice(
+              title: 'Default vocal type',
+              value: c.str('default_vocal_type'),
+              options: kVocalTypes,
+              onSelect: (v) => c.set('default_vocal_type', v),
+            ),
+            for (var i = 0; i < c.altVocals.length; i++)
+              ..._altVocalRows(context, c, c.altVocals[i], i),
+            MPad(
+              children: <Widget>[
+                MButton(
+                  onPressed: c.addAltVocal,
+                  child: const Text('+ Add alt vocal'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ],
-    ));
+    );
+  }
+
+  List<Widget> _altVocalRows(
+    BuildContext context,
+    HyoshiController c,
+    Map<String, dynamic> v,
+    int index,
+  ) {
+    return <Widget>[
+        MPad(
+          key: ObjectKey(v),
+          children: <Widget>[
+            Text(
+              'Alt vocal ${index + 1}',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            MTextField(
+              value: '${v['name'] ?? ''}',
+              label: 'Name',
+              onChanged: (t) => c.setRow(v, 'name', t),
+            ),
+            MTextField(
+              value: '${v['vocals'] ?? ''}',
+              label: 'Vocals',
+              onChanged: (t) => c.setRow(v, 'vocals', t),
+            ),
+          ],
+        ),
+        MChoice(
+          title: 'Vocal type',
+          value: '${v['vocal_type'] ?? 'original_song'}',
+          options: kVocalTypes,
+          onSelect: (t) => c.setRow(v, 'vocal_type', t),
+        ),
+        MPad(
+          children: <Widget>[
+            MFileRow(
+              label: 'Audio',
+              path: '${v['audio'] ?? ''}',
+              onPick: () => c.pick(FileType.audio, (p) => c.setRow(v, 'audio', p)),
+            ),
+            MFileRow(
+              label: 'Preview',
+              path: '${v['preview'] ?? ''}',
+              onPick: () =>
+                  c.pick(FileType.audio, (p) => c.setRow(v, 'preview', p)),
+            ),
+            MFileRow(
+              label: 'Jacket (optional)',
+              path: '${v['jacket'] ?? ''}',
+              onPick: () => c.pick(FileType.image, (p) => c.setRow(v, 'jacket', p)),
+              onClear: () => c.setRow(v, 'jacket', ''),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => c.removeAltVocal(v),
+                child: const Text('Remove alt vocal'),
+              ),
+            ),
+          ],
+        ),
+    ];
   }
 }

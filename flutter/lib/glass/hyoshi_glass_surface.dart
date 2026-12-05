@@ -52,45 +52,35 @@ class HyoshiGlassSurface extends StatelessWidget {
       alpha: translucent ? glassTintAlpha(theme.brightness, clarity) : 1.0,
     );
 
-    final corners = BorderRadius.circular(radius);
-
-    // Always clip the child to the rounded bounds. The shadow lives on an
-    // outer box so clipping the surface does not cut it off.
-    Widget content = Padding(padding: padding, child: child);
-    if (translucent && blur) {
-      content = BackdropFilter(filter: _blurs[index], child: content);
-    }
-    final surface = ClipRRect(
-      borderRadius: corners,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: color,
-          border: translucent
-              ? Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.18),
-                )
-              : null,
-        ),
-        child: content,
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+        border: translucent
+            ? Border.all(
+                color: theme.colorScheme.outline.withValues(alpha: 0.18),
+              )
+            : null,
+        boxShadow: translucent
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
+      child: Padding(padding: padding, child: child),
     );
+
+    if (!translucent || !blur) return Padding(padding: margin, child: surface);
 
     return Padding(
       padding: margin,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: corners,
-          boxShadow: translucent
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: surface,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(filter: _blurs[index], child: surface),
       ),
     );
   }
