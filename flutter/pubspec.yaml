@@ -1,0 +1,21 @@
+name: hyoshi
+description: "Cross-platform chart builder for GridlessSekai6 - component scaffold"
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # MIT-licensed shader glass and navigation widgets. See docs/THIRD_PARTY.md.
+  liquid_glass_widgets: ^1.25.2
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

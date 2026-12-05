@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hyoshi-core"
+version = "0.1.0"
+description = "Headless chart-building core for Hyoshi (GridlessSekai6 custom charts)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-only" }
+dependencies = [
+    "Pillow",
+    "UnityPy==1.24.2",  # upstream encode.py relies on ObjectReader.stripped
+    "rg-converters>=2.2.2",
+    "cricodecs>=1.2.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hyoshi*"]

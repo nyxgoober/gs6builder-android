@@ -1,0 +1,19 @@
+# Third-party notices
+
+## liquid_glass_widgets
+
+- Package: `liquid_glass_widgets` (pub.dev), version `^1.25.2`
+- License: MIT — Copyright (c) 2024–2026 Sebastian Degenaar
+- Repository: https://github.com/sdegenaar/liquid_glass_widgets
+
+Used for the shader-based liquid glass, `GlassScaffold`, `GlassAppBar` and
+`GlassTabBar`. Its full license must be kept when distributing the app; see
+the package's `LICENSE` and `THIRD_PARTY_NOTICES` files for its own upstream
+credits (`liquid_glass_renderer`, `motor`, and the progressive-blur shader).
+
+## Mornye
+
+The Mornye project (https://github.com/mornyeapp/Mornye) was **read as a
+reference only** for techniques such as quantized blur budgets and
+collapse-on-scroll chrome. It is LGPL-3.0-only with incorporated GPLv3 terms,
+copyright 2026 zarzet. No Mornye source code is included in Hyoshi.

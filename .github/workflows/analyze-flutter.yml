@@ -1,0 +1,50 @@
+name: Analyze Flutter
+
+# Static analysis only. `flutter analyze` reports problems without compiling
+# or producing artifacts, and exits non-zero when there are errors. Warnings
+# and info-level lints are left non-fatal so the gate is about correctness.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check for Flutter project
+        id: check
+        run: |
+          if [ -f flutter/pubspec.yaml ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No flutter/pubspec.yaml on this ref; skipping analysis"
+          fi
+
+      - name: Set up Flutter
+        if: steps.check.outputs.exists == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show SDK version
+        if: steps.check.outputs.exists == 'true'
+        run: flutter --version
+
+      - name: Fetch dependencies
+        if: steps.check.outputs.exists == 'true'
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Analyze
+        if: steps.check.outputs.exists == 'true'
+        working-directory: flutter
+        run: flutter analyze

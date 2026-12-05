@@ -1,0 +1,279 @@
+name: Build Dev APK (unsigned)
+
+# Development builds only: builds a release-compiled but unsigned APK and
+# attaches it to the workflow run. No GitHub Release, no tag, no attestation,
+# no signing secrets required.
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'Short label for the artifact name'
+        required: false
+        default: 'dev'
+        type: string
+
+jobs:
+  wheels:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg:
+          - cricodecs
+          - rg-converters
+          - "UnityPy==1.24.2"
+          - texture2ddecoder
+          - etcpak
+          - astc-encoder-py
+          - lz4
+          - brotli
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Fetch sdist from PyPI
+        run: |
+          mkdir sdist
+          python - <<'PY'
+          import json, urllib.request, os
+          name, _, ver = os.environ["PKG"].partition("==")
+          url = f"https://pypi.org/pypi/{name}/{ver}/json" if ver else f"https://pypi.org/pypi/{name}/json"
+          d = json.load(urllib.request.urlopen(url))
+          u = next(u for u in d["urls"] if u["packagetype"] == "sdist")
+          urllib.request.urlretrieve(u["url"], "sdist/" + u["filename"])
+          print("sdist:", u["filename"])
+          PY
+        env:
+          PKG: "${{ matrix.pkg }}"
+
+      - name: Patch sdist for Android (cricodecs, rg-converters)
+        if: matrix.pkg == 'cricodecs' || matrix.pkg == 'rg-converters'
+        run: |
+          python - <<'PY'
+          import glob, os, re, shutil, tarfile
+          sd = glob.glob("sdist/*.tar.gz")[0]
+          with tarfile.open(sd) as t:
+              t.extractall("sdist")
+          os.remove(sd)
+          root = next(d for d in glob.glob("sdist/*/") if os.path.isfile(d + "CMakeLists.txt"))
+          cm = root + "CMakeLists.txt"
+          txt = open(cm).read()
+
+          if os.environ["PKG"] == "cricodecs":
+              # NDK 27 libc++ (LLVM 18) lacks <flat_map>/<flat_set>; shadow them with std::map/set.
+              open(root + "CriCodecs/include/flat_map", "w").write(
+                  "#pragma once\n#include <map>\nnamespace std { template <class K, class V, class C = less<K>> using flat_map = map<K, V, C>; }\n")
+              open(root + "CriCodecs/include/flat_set", "w").write(
+                  "#pragma once\n#include <set>\nnamespace std { template <class K, class C = less<K>> using flat_set = set<K, C>; }\n")
+
+              # std::stop_token / jthread are experimental in libc++ 18.
+              i = txt.index("project(")
+              j = txt.index("\n", i) + 1
+              txt = txt[:j] + "add_compile_definitions(_LIBCPP_ENABLE_EXPERIMENTAL)\n" + txt[j:]
+
+              # Replace if consteval for clang 18 compatibility.
+              n = root + "CriCodecs/src/utilities/numeric.hpp"
+              t = open(n).read().replace("if consteval {", "if (std::is_constant_evaluated()) {")
+              open(n, "w").write(re.sub(r"\bconsteval\b", "constexpr", t))
+
+              # Android needs libpython linked.
+              with open(root + "PyCriCodecs/CMakeLists.txt", "a") as f:
+                  f.write("\nif(ANDROID)\n  target_link_options(cricodecs PRIVATE -lpython${Python_VERSION_MAJOR}.${Python_VERSION_MINOR})\nendif()\n")
+          else:
+              txt += "\nif(ANDROID)\n  target_link_options(_rg_converters PRIVATE -lpython${Python_VERSION_MAJOR}.${Python_VERSION_MINOR})\nendif()\n"
+
+          open(cm, "w").write(txt)
+          name = os.path.basename(root.rstrip("/"))
+
+          with tarfile.open(f"sdist/{name}.tar.gz", "w:gz") as t:
+              t.add(root, arcname=name)
+
+          shutil.rmtree(root)
+          print(os.listdir("sdist"))
+          PY
+        env:
+          PKG: "${{ matrix.pkg }}"
+
+      - name: cibuildwheel (Android, CPython 3.13)
+        run: |
+          pip install "cibuildwheel>=3.1"
+          cibuildwheel --platform android --archs arm64_v8a --output-dir wheelhouse sdist/*.tar.gz
+        env:
+          CIBW_BUILD: "cp313-android_*"
+          CIBW_AUDIT_COMMAND: ""
+          CIBW_ENVIRONMENT: ${{ matrix.pkg == 'cricodecs' && 'ANDROID_API_LEVEL=28' || '' }}
+
+      - name: Upload wheel artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: "wheels-${{ matrix.pkg }}"
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  apk:
+    needs: wheels
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.7.1"
+
+      - name: Download all wheels
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "wheels-*"
+          merge-multiple: true
+          path: wheels
+
+      - name: Patch fmod_toolkit
+        run: python patch_unitypy.py
+
+      - name: Pull upstream builder code + bases
+        run: bash sync.sh
+
+      - name: Pin Chaquopy Python to 3.13
+        run: |
+          sed -i -E '/^chaquopy \{/,/^\}/ s/version = "3\.[0-9]+"/version = "3.13"/' app/build.gradle.kts
+          grep -q 'version = "3.13"' app/build.gradle.kts \
+            || { echo "::error::no 'version = \"3.13\"' in chaquopy block of app/build.gradle.kts"; exit 1; }
+
+      - name: Set bundled Chaquopy version from the plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          CHAQUOPY_PLUGIN=$(grep -oE 'com\.chaquo\.python"\) version "[0-9.]+"' build.gradle.kts \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+
+          if [[ -z "$CHAQUOPY_PLUGIN" ]]; then
+            echo "::error::Could not read Chaquopy plugin version from root build.gradle.kts"
+            exit 1
+          fi
+
+          echo "Chaquopy plugin: $CHAQUOPY_PLUGIN"
+
+          python - "$CHAQUOPY_PLUGIN" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          path = Path("app/build.gradle.kts")
+          content = path.read_text()
+
+          declaration = (
+              f'buildConfigField("String", "CHAQUOPY_VERSION", "\\"{version}\\"")'
+          )
+
+          pattern = re.compile(
+              r'^[ \t]*buildConfigField\(\s*"String"\s*,\s*'
+              r'"CHAQUOPY_VERSION"\s*,.*?\)[ \t]*$',
+              re.MULTILINE
+          )
+
+          matches = list(pattern.finditer(content))
+          if len(matches) > 1:
+              raise SystemExit(
+                  f"Found {len(matches)} CHAQUOPY_VERSION declarations; expected at most one"
+              )
+
+          if matches:
+              content = pattern.sub("        " + declaration, content, count=1)
+              print("Updated existing CHAQUOPY_VERSION declaration")
+          else:
+              default_config = re.search(r'defaultConfig\s*\{', content)
+              if not default_config:
+                  raise SystemExit("Could not find defaultConfig block in app/build.gradle.kts")
+              insert_at = default_config.end()
+              content = content[:insert_at] + "\n        " + declaration + content[insert_at:]
+              print("Inserted CHAQUOPY_VERSION declaration into defaultConfig")
+
+          path.write_text(content)
+          print("Injected:", declaration)
+          PY
+
+          grep -n 'CHAQUOPY_VERSION' app/build.gradle.kts
+
+      - name: Restrict architecture to arm64-v8a
+        run: |
+          sed -i 's/listOf("arm64-v8a", "x86_64")/listOf("arm64-v8a")/' app/build.gradle.kts
+
+      - name: Stamp development version
+        run: |
+          LABEL="${{ github.event.inputs.label }}"
+          NAME="${LABEL}-${{ github.run_number }}"
+          echo "versionName = $NAME, versionCode = ${{ github.run_number }}"
+          sed -i -E "s/versionName = \"[^\"]*\"/versionName = \"${NAME}\"/" app/build.gradle.kts
+          sed -i -E "s/versionCode = [0-9]+/versionCode = ${{ github.run_number }}/" app/build.gradle.kts
+          grep -q "versionName = \"${NAME}\"" app/build.gradle.kts \
+            || { echo "::error::failed to set versionName"; exit 1; }
+
+      - name: Remove release signing config
+        run: |
+          # The release type references a signingConfig that needs secrets.
+          # Development builds are intentionally unsigned; drop the reference
+          # so assembleRelease produces an unsigned APK with no keystore.
+          sed -i '/signingConfig = signingConfigs.getByName("release")/d' app/build.gradle.kts
+          if grep -q 'signingConfig = signingConfigs.getByName("release")' app/build.gradle.kts; then
+            echo "::error::failed to remove release signingConfig"
+            exit 1
+          fi
+          sed -n '/buildTypes {/,/^    }/p' app/build.gradle.kts
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Install Android SDK platform 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null || true
+
+      - name: Build unsigned release APK
+        run: gradle :app:assembleRelease --stacktrace
+
+      - name: Stage APK with checksum
+        id: apk
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::no release APK found under app/build/outputs/apk/release"
+            exit 1
+          fi
+
+          NAME="${{ github.event.inputs.label }}-${{ github.run_number }}"
+          mkdir -p artifacts
+          cp "$APK_PATH" "artifacts/${NAME}.apk"
+          (cd artifacts && sha256sum "${NAME}.apk" > SHA256SUMS)
+          cat artifacts/SHA256SUMS
+
+      - name: Upload unsigned dev APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: hyoshi-dev-apk-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: error
