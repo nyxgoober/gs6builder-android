@@ -1,5 +1,10 @@
 # Third-party notices
 
+## file_picker
+
+- Package: `file_picker` (pub.dev), version `^13.4.1`
+- Used for native file pickers on the mobile UI.
+
 ## material_ui
 
 - Package: `material_ui` (pub.dev), version `^1.12.0`

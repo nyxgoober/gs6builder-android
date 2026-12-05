@@ -35,8 +35,8 @@ can use an in-process FFI channel via `serious_python`, and tests can call
 |---|---|---|
 | 1 | Python core: bridge + runner seam | Started (`core/`) |
 | 2 | Extract `gs6_api.py` + upstream modules into `core/`, update `sync.sh` | Todo |
-| 3 | Flutter shell: theme, dynamic color, glass nav, form scaffolding | Todo |
-| 4 | Wire bridge: desktop stdio first, then Android via `serious_python` | Todo |
+| 3 | Flutter mobile shell: glass nav, Files/Metadata/Import/Settings pages | Started (`flutter/lib/`) |
+| 4 | Wire bridge: memory client now, desktop stdio and Android via `serious_python` later | Interface in `flutter/lib/bridge/` |
 | 5 | Progress sheet, validation UI, import, about page | Todo |
 | 6 | CI/packaging for desktop + Android; iOS gated on wheels + PyAV runner | Todo |
 
