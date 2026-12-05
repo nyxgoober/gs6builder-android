@@ -15,6 +15,8 @@ dependencies:
   # MIT-licensed shader glass and navigation widgets. See docs/THIRD_PARTY.md.
   liquid_glass_widgets: ^1.25.2
   file_picker: ^13.4.1
+  # Wallpaper/accent-derived Material colors (Android 12+ and desktop).
+  dynamic_color: ^2.1.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0

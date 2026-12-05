@@ -1,3 +1,4 @@
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,13 +28,7 @@ class HyoshiApp extends StatelessWidget {
                 ? 'Inter'
                 : null;
         final amoled = controller.setting<bool>('amoled', false);
-        final darkScheme = ColorScheme.fromSeed(
-          seedColor: seed,
-          brightness: Brightness.dark,
-        );
-        final dark = amoled
-            ? darkScheme.copyWith(surface: Colors.black)
-            : darkScheme;
+        final useDynamic = controller.setting<bool>('monet', false);
         final mode = controller.setting<int>('theme_mode', 0);
         final themeMode = mode == 1
             ? ThemeMode.light
@@ -41,26 +36,48 @@ class HyoshiApp extends StatelessWidget {
                 ? ThemeMode.dark
                 : ThemeMode.system;
 
-        return MaterialApp(
-          title: 'Hyoshi',
-          theme: ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: seed,
-              brightness: Brightness.light,
-            ),
-            fontFamily: fontFamily,
-          ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            colorScheme: dark,
-            scaffoldBackgroundColor: amoled ? Colors.black : dark.surface,
-            fontFamily: fontFamily,
-          ),
-          themeMode: themeMode,
-          builder: (context, child) =>
-              Material(type: MaterialType.transparency, child: child!),
-          home: HyoshiHome(controller: controller),
+        return DynamicColorBuilder(
+          builder: (lightDynamic, darkDynamic) {
+            final lightScheme = useDynamic &&
+                    lightDynamic != null &&
+                    darkDynamic != null
+                ? lightDynamic.harmonized()
+                : ColorScheme.fromSeed(
+                    seedColor: seed,
+                    brightness: Brightness.light,
+                  );
+            final darkBase = useDynamic &&
+                    lightDynamic != null &&
+                    darkDynamic != null
+                ? darkDynamic.harmonized()
+                : ColorScheme.fromSeed(
+                    seedColor: seed,
+                    brightness: Brightness.dark,
+                  );
+            final darkScheme = amoled
+                ? darkBase.copyWith(surface: Colors.black)
+                : darkBase;
+
+            return MaterialApp(
+              title: 'Hyoshi',
+              theme: ThemeData(
+                useMaterial3: true,
+                colorScheme: lightScheme,
+                fontFamily: fontFamily,
+              ),
+              darkTheme: ThemeData(
+                useMaterial3: true,
+                colorScheme: darkScheme,
+                scaffoldBackgroundColor:
+                    amoled ? Colors.black : darkScheme.surface,
+                fontFamily: fontFamily,
+              ),
+              themeMode: themeMode,
+              builder: (context, child) =>
+                  Material(type: MaterialType.transparency, child: child!),
+              home: HyoshiHome(controller: controller),
+            );
+          },
         );
       },
     );

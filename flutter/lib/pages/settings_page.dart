@@ -113,6 +113,7 @@ class SettingsPage extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: SwitchListTile(
             title: const Text('Dynamic color'),
+            subtitle: const Text('Wallpaper colors on Android 12+, accent on desktop'),
             value: controller.setting<bool>('monet', false),
             onChanged: (value) {
               controller.tick();

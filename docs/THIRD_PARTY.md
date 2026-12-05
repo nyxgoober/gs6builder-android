@@ -1,5 +1,12 @@
 # Third-party notices
 
+## dynamic_color
+
+- Package: `dynamic_color` (pub.dev), version `^2.1.0`
+- License: Apache-2.0 (material.io)
+- Reads wallpaper colors on Android 12+ and system accent colors on desktop,
+  and provides `harmonized()` for Material schemes.
+
 ## file_picker
 
 - Package: `file_picker` (pub.dev), version `^13.4.1`
