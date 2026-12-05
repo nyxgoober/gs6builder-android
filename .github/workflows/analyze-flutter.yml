@@ -1,8 +1,8 @@
 name: Analyze Flutter
 
-# Static analysis only. `flutter analyze` reports problems without compiling
-# or producing artifacts, and exits non-zero when there are errors. Warnings
-# and info-level lints are left non-fatal so the gate is about correctness.
+# Static analysis only: no compile, no artifacts. `flutter analyze` exits
+# non-zero for any reported issue, including info-level lints, so keep the
+# tree clean rather than silencing them.
 
 on:
   push:

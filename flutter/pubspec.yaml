@@ -4,13 +4,14 @@ publish_to: "none"
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.5.0 <4.0.0"
-  flutter: ">=3.41.0"
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
+  # Material moved out of the SDK in Flutter 3.47.
+  material_ui: ^1.12.0
   # MIT-licensed shader glass and navigation widgets. See docs/THIRD_PARTY.md.
   liquid_glass_widgets: ^1.25.2
 

@@ -1,5 +1,11 @@
 # Third-party notices
 
+## material_ui
+
+- Package: `material_ui` (pub.dev), version `^1.12.0`
+- Official Flutter Material design library, published by flutter.dev. Replaces
+  `package:flutter/material.dart`, deprecated after Flutter 3.47.
+
 ## liquid_glass_widgets
 
 - Package: `liquid_glass_widgets` (pub.dev), version `^1.25.2`

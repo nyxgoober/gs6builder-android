@@ -1,7 +1,7 @@
 // Component gallery only. This is NOT the product UI; it exists to exercise
 // the glass components until the real form pages are written.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'glass/glass.dart';
