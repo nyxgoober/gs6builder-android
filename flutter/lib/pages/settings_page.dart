@@ -9,6 +9,30 @@ class SettingsPage extends StatelessWidget {
 
   final HyoshiController controller;
 
+  static const List<Color> _seeds = <Color>[
+    Color(0xFF5B8DEF),
+    Color(0xFFE91E63),
+    Color(0xFF009688),
+    Color(0xFFFF9800),
+    Color(0xFF9C27B0),
+  ];
+
+  void _info(BuildContext context, String title, String body) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -26,8 +50,42 @@ class SettingsPage extends StatelessWidget {
               DropdownMenuItem<int>(value: 2, child: Text('Dark')),
             ],
             onChanged: (value) {
-              if (value != null) controller.setSetting('theme_mode', value);
+              if (value != null) {
+                controller.tick();
+                controller.setSetting('theme_mode', value);
+              }
             },
+          ),
+        ),
+        const SectionTitle('Theme color'),
+        HyoshiGlassSurface(
+          padding: const EdgeInsets.all(12),
+          child: Wrap(
+            spacing: 12,
+            children: <Widget>[
+              for (final color in _seeds)
+                InkWell(
+                  onTap: () {
+                    controller.tick();
+                    controller.setSetting('seed_color', color.toARGB32());
+                  },
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: controller.setting<int>('seed_color', 0) ==
+                                color.toARGB32()
+                            ? Colors.white
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
         HyoshiGlassSurface(
@@ -41,7 +99,10 @@ class SettingsPage extends StatelessWidget {
               DropdownMenuItem<int>(value: 2, child: Text('System')),
             ],
             onChanged: (value) {
-              if (value != null) controller.setSetting('font_choice', value);
+              if (value != null) {
+                controller.tick();
+                controller.setSetting('font_choice', value);
+              }
             },
           ),
         ),
@@ -50,7 +111,10 @@ class SettingsPage extends StatelessWidget {
           child: SwitchListTile(
             title: const Text('Dynamic color'),
             value: controller.setting<bool>('monet', false),
-            onChanged: (value) => controller.setSetting('monet', value),
+            onChanged: (value) {
+              controller.tick();
+              controller.setSetting('monet', value);
+            },
           ),
         ),
         HyoshiGlassSurface(
@@ -58,7 +122,10 @@ class SettingsPage extends StatelessWidget {
           child: SwitchListTile(
             title: const Text('AMOLED dark'),
             value: controller.setting<bool>('amoled', false),
-            onChanged: (value) => controller.setSetting('amoled', value),
+            onChanged: (value) {
+              controller.tick();
+              controller.setSetting('amoled', value);
+            },
           ),
         ),
         HyoshiGlassSurface(
@@ -66,7 +133,10 @@ class SettingsPage extends StatelessWidget {
           child: SwitchListTile(
             title: const Text('Liquid glass bar'),
             value: controller.setting<bool>('glass_bar', true),
-            onChanged: (value) => controller.setSetting('glass_bar', value),
+            onChanged: (value) {
+              controller.tick();
+              controller.setSetting('glass_bar', value);
+            },
           ),
         ),
         HyoshiGlassSurface(
@@ -74,7 +144,10 @@ class SettingsPage extends StatelessWidget {
           child: SwitchListTile(
             title: const Text('Haptics'),
             value: controller.setting<bool>('haptics', true),
-            onChanged: (value) => controller.setSetting('haptics', value),
+            onChanged: (value) {
+              controller.tick();
+              controller.setSetting('haptics', value);
+            },
           ),
         ),
         const SectionTitle('Project'),
@@ -88,13 +161,27 @@ class SettingsPage extends StatelessWidget {
           label: const Text('New project'),
           onPressed: controller.loadNewProject,
         ),
+        HyoshiGlassSurface(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: SwitchListTile(
+            title: const Text('Copy identifier after compiling'),
+            value: controller.setting<bool>('auto_copy_id', true),
+            onChanged: (value) {
+              controller.tick();
+              controller.setSetting('auto_copy_id', value);
+            },
+          ),
+        ),
         const SectionTitle('Updates'),
         HyoshiGlassSurface(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: SwitchListTile(
             title: const Text('Check on launch'),
             value: controller.setting<bool>('update_check', true),
-            onChanged: (value) => controller.setSetting('update_check', value),
+            onChanged: (value) {
+              controller.tick();
+              controller.setSetting('update_check', value);
+            },
           ),
         ),
         HyoshiGlassSurface(
@@ -107,8 +194,23 @@ class SettingsPage extends StatelessWidget {
               DropdownMenuItem<int>(value: 1, child: Text('Preview')),
             ],
             onChanged: (value) {
-              if (value != null) controller.setSetting('update_channel', value);
+              if (value != null) {
+                controller.tick();
+                controller.setSetting('update_channel', value);
+              }
             },
+          ),
+        ),
+        HyoshiGlassSurface(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: ListTile(
+            title: const Text('Check for updates'),
+            subtitle: const Text('Development build - updates disabled'),
+            onTap: () => _info(
+              context,
+              'Updates',
+              'This development build does not check for updates yet.',
+            ),
           ),
         ),
         const SectionTitle('About'),
@@ -123,6 +225,30 @@ class SettingsPage extends StatelessWidget {
               SizedBox(height: 6),
               Text('Chart core: GridlessSekai6 builder (Python)'),
             ],
+          ),
+        ),
+        HyoshiGlassSurface(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: ListTile(
+            title: const Text('Open-source licenses'),
+            onTap: () => _info(
+              context,
+              'Licenses',
+              'AGPL-3.0 (Hyoshi), MIT (liquid_glass_widgets, file_picker), '
+              'and the upstream GridlessSekai6 builder.',
+            ),
+          ),
+        ),
+        HyoshiGlassSurface(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: ListTile(
+            title: const Text('App info'),
+            onTap: () => _info(
+              context,
+              'App info',
+              'Development build. Python core is currently stubbed; the UI '
+              'is usable but no charts are produced yet.',
+            ),
           ),
         ),
       ],

@@ -15,21 +15,54 @@ class HyoshiApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Hyoshi',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF5B8DEF),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF5B8DEF),
-        brightness: Brightness.dark,
-      ),
-      themeMode: ThemeMode.system,
-      builder: (context, child) =>
-          Material(type: MaterialType.transparency, child: child!),
-      home: HyoshiHome(controller: controller),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final seedValue = controller.setting<int>('seed_color', 0);
+        final seed = seedValue == 0 ? const Color(0xFF5B8DEF) : Color(seedValue);
+        final fontChoice = controller.setting<int>('font_choice', 0);
+        final fontFamily = fontChoice == 0
+            ? 'Intern'
+            : fontChoice == 1
+                ? 'Inter'
+                : null;
+        final amoled = controller.setting<bool>('amoled', false);
+        final darkScheme = ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        );
+        final dark = amoled
+            ? darkScheme.copyWith(surface: Colors.black)
+            : darkScheme;
+        final mode = controller.setting<int>('theme_mode', 0);
+        final themeMode = mode == 1
+            ? ThemeMode.light
+            : mode == 2
+                ? ThemeMode.dark
+                : ThemeMode.system;
+
+        return MaterialApp(
+          title: 'Hyoshi',
+          theme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: seed,
+              brightness: Brightness.light,
+            ),
+            fontFamily: fontFamily,
+          ),
+          darkTheme: ThemeData(
+            useMaterial3: true,
+            colorScheme: dark,
+            scaffoldBackgroundColor: amoled ? Colors.black : dark.surface,
+            fontFamily: fontFamily,
+          ),
+          themeMode: themeMode,
+          builder: (context, child) =>
+              Material(type: MaterialType.transparency, child: child!),
+          home: HyoshiHome(controller: controller),
+        );
+      },
     );
   }
 }
@@ -47,10 +80,28 @@ class _HyoshiHomeState extends State<HyoshiHome> {
   int _tab = 0;
   late final HyoshiChromeController _chrome = HyoshiChromeController();
 
+  static const List<IconData> _icons = <IconData>[
+    Icons.folder_open,
+    Icons.edit,
+    Icons.download,
+    Icons.settings,
+  ];
+  static const List<String> _labels = <String>[
+    'Files',
+    'Metadata',
+    'Import',
+    'Settings',
+  ];
+
   @override
   void dispose() {
     _chrome.dispose();
     super.dispose();
+  }
+
+  void _selectTab(int index) {
+    widget.controller.tick();
+    setState(() => _tab = index);
   }
 
   @override
@@ -58,44 +109,62 @@ class _HyoshiHomeState extends State<HyoshiHome> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
+        final useGlass = widget.controller.setting<bool>('glass_bar', true);
         return GlassScaffold(
           appBar: GlassAppBar(title: const Text('Hyoshi')),
-          bottomBar: GlassTabBar.bottom(
-            selectedIndex: _tab,
-            onTabSelected: (index) => setState(() => _tab = index),
-            tabs: const <GlassTab>[
-              GlassTab(icon: Icon(Icons.folder_open), label: 'Files'),
-              GlassTab(icon: Icon(Icons.edit), label: 'Metadata'),
-              GlassTab(icon: Icon(Icons.download), label: 'Import'),
-              GlassTab(icon: Icon(Icons.settings), label: 'Settings'),
-            ],
-          ),
-          body: NotificationListener<ScrollNotification>(
-            onNotification: _chrome.handleScroll,
-            child: Stack(
-              children: <Widget>[
-                IndexedStack(
-                  index: _tab,
-                  children: <Widget>[
-                    FilesPage(controller: widget.controller),
-                    MetadataPage(controller: widget.controller),
-                    ImportPage(controller: widget.controller),
-                    SettingsPage(controller: widget.controller),
+          bottomBar: useGlass
+              ? GlassTabBar.bottom(
+                  selectedIndex: _tab,
+                  onTabSelected: _selectTab,
+                  tabs: <GlassTab>[
+                    for (var i = 0; i < _icons.length; i++)
+                      GlassTab(icon: Icon(_icons[i]), label: _labels[i]),
+                  ],
+                )
+              : NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: _selectTab,
+                  destinations: <NavigationDestination>[
+                    for (var i = 0; i < _icons.length; i++)
+                      NavigationDestination(
+                        icon: Icon(_icons[i]),
+                        label: _labels[i],
+                      ),
                   ],
                 ),
-                if (widget.controller.busy)
-                  _ProgressOverlay(status: widget.controller.status),
-                if (widget.controller.error != null)
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 16,
-                    child: HyoshiGlassSurface(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(widget.controller.error ?? ''),
+          body: NotificationListener<ScrollNotification>(
+            onNotification: _chrome.handleScroll,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                // Keep the last list row clear of the floating navbar.
+                padding: const EdgeInsets.only(bottom: 112),
+                child: Stack(
+                  children: <Widget>[
+                    IndexedStack(
+                      index: _tab,
+                      children: <Widget>[
+                        FilesPage(controller: widget.controller),
+                        MetadataPage(controller: widget.controller),
+                        ImportPage(controller: widget.controller),
+                        SettingsPage(controller: widget.controller),
+                      ],
                     ),
-                  ),
-              ],
+                    if (widget.controller.busy)
+                      _ProgressOverlay(status: widget.controller.status),
+                    if (widget.controller.error != null)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 16,
+                        child: HyoshiGlassSurface(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(widget.controller.error ?? ''),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         );

@@ -21,3 +21,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Intern
+      fonts:
+        - asset: assets/fonts/intern_variable.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter_variable.ttf

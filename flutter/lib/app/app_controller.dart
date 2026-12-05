@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../bridge/bridge_client.dart';
 
@@ -25,6 +26,7 @@ class HyoshiController extends ChangeNotifier {
   final Map<String, Object?> _settings = <String, Object?>{
     'theme_mode': 0,
     'monet': false,
+    'seed_color': 0,
     'font_choice': 0,
     'glass_bar': true,
     'amoled': false,
@@ -130,6 +132,13 @@ class HyoshiController extends ChangeNotifier {
   Future<void> regenerateIdentifier() async {
     final decoded = jsonDecode(await bridge.call('new_uuid'));
     set('identifier', (decoded as Map)['id'] ?? '');
+  }
+
+  /// Debounced feedback for taps and switches, gated by the haptics setting.
+  Future<void> tick() async {
+    if (setting<bool>('haptics', true)) {
+      await HapticFeedback.selectionClick();
+    }
   }
 
   T setting<T>(String key, T fallback) {
