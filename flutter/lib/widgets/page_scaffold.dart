@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 /// A page with the large bold heading used by the original builder.
@@ -32,8 +34,8 @@ class _HyoshiPageState extends State<HyoshiPage> {
         ValueListenableBuilder<double>(
           valueListenable: _collapse,
           builder: (context, amount, _) {
-            final height = lerpDouble(148, 64, amount) ?? 64;
-            final size = lerpDouble(46, 22, amount) ?? 22;
+            final height = ui.lerpDouble(148, 64, amount) ?? 64;
+            final size = ui.lerpDouble(46, 22, amount) ?? 22;
             return Container(
               height: height,
               padding: const EdgeInsets.symmetric(horizontal: 20),
