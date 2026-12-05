@@ -5,3 +5,5 @@ build/
 local.properties
 __pycache__/
 *.pyc
+artifacts/
+*-dev-apk-*.zip

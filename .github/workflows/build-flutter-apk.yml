@@ -1,0 +1,77 @@
+name: Build Flutter APK (dev)
+
+# Development artifact only: builds the Flutter app in release mode with the
+# platform's default debug signing (no keystore secrets, no GitHub Release,
+# no attestation) and uploads the APK to this workflow run.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - v4
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37" "build-tools;35.0.0" > /dev/null || true
+
+      - name: Generate Android platform files
+        working-directory: flutter
+        run: flutter create --platforms=android --project-name hyoshi .
+
+      - name: Show SDK version
+        run: flutter --version
+
+      - name: Fetch dependencies
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Build release APK (arm64)
+        working-directory: flutter
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Stage APK with checksum
+        id: apk
+        run: |
+          APK=$(find flutter/build/app/outputs/flutter-apk -name "*.apk" | head -n1)
+          if [ -z "$APK" ]; then
+            echo "::error::no Flutter APK found under flutter/build/app/outputs/flutter-apk"
+            exit 1
+          fi
+          NAME="hyoshi-flutter-dev-${{ github.run_number }}"
+          mkdir -p artifacts
+          cp "$APK" "artifacts/${NAME}.apk"
+          (cd artifacts && sha256sum "${NAME}.apk" > SHA256SUMS)
+          cat artifacts/SHA256SUMS
+
+      - name: Upload Flutter dev APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: hyoshi-flutter-apk-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: error

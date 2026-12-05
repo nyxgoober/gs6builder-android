@@ -40,6 +40,13 @@ can use an in-process FFI channel via `serious_python`, and tests can call
 | 5 | Progress sheet, validation UI, import, about page | Todo |
 | 6 | CI/packaging for desktop + Android; iOS gated on wheels + PyAV runner | Todo |
 
+## CI
+
+- `analyze-flutter.yml` runs `flutter analyze` on every push.
+- `build-flutter-apk.yml` builds the Flutter app in release mode for arm64 on
+  pushes to `v4` (and manually), generating the Android platform files in CI.
+  It uploads a dev APK artifact without signing secrets or a GitHub Release.
+
 ## Known constraints
 
 - The Android wheel CI already builds `cp313` arm64 wheels; check whether the
