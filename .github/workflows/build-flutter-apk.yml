@@ -32,9 +32,9 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest already ships ANDROID_HOME and cmdline-tools. Avoid
+      # android-actions/setup-android: its `sdkmanager tools` install fails
+      # because the legacy `tools` package no longer exists.
       - name: Install Android platform
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
