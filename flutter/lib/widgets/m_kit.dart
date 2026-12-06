@@ -142,11 +142,173 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
 
 /// A small coloured title over a group of rows that are separate cards with
 /// tiny gaps and big outer corners.
-class MSection extends StatelessWidget {
+///
+/// Rows that appear fade, slide and grow in. Rows that disappear fade, slide
+/// and shrink out, while the rows around them slide into place and re-round
+/// their corners.
+///
+/// Rows are matched across rebuilds by their [Widget.key]. Give a row a key
+/// whenever rows can come and go in the middle of the list. A row without one
+/// is keyed by its type plus how many unkeyed rows of that type precede it,
+/// which is only stable if the unkeyed rows themselves never come and go.
+class MSection extends StatefulWidget {
   const MSection({super.key, required this.title, required this.rows});
 
   final String title;
   final List<Widget> rows;
+
+  @override
+  State<MSection> createState() => _MSectionState();
+}
+
+/// Corner radii and the gap above a row. Animated when neighbours change.
+class _Shape {
+  const _Shape({required this.top, required this.bottom, required this.gap});
+
+  final double top;
+  final double bottom;
+  final double gap;
+
+  static _Shape lerp(_Shape a, _Shape b, double t) => _Shape(
+        top: lerpDouble(a.top, b.top, t)!,
+        bottom: lerpDouble(a.bottom, b.bottom, t)!,
+        gap: lerpDouble(a.gap, b.gap, t)!,
+      );
+}
+
+class _ShapeTween extends Tween<_Shape> {
+  _ShapeTween({super.begin, super.end});
+
+  @override
+  _Shape lerp(double t) => _Shape.lerp(begin!, end!, t);
+}
+
+class _Row {
+  _Row(this.key, this.child, {required this.enter});
+
+  final Key key;
+  Widget child;
+
+  /// Whether to play the enter animation when first built.
+  final bool enter;
+
+  /// True while the row plays its exit animation, until it is dropped.
+  bool exiting = false;
+
+  /// The row that sat directly before this one when it started leaving, so it
+  /// stays in the same place while it fades out.
+  Key? anchor;
+
+  _Shape shape = const _Shape(top: 28, bottom: 28, gap: 0);
+}
+
+class _MSectionState extends State<MSection> {
+  /// False for the first frame so the rows that are there from the start
+  /// don't all animate in when the page opens.
+  bool _animate = false;
+
+  late List<_Row> _rows;
+
+  static List<(Key, Widget)> _keyed(List<Widget> rows) {
+    final seen = <Type, int>{};
+    return <(Key, Widget)>[
+      for (final r in rows)
+        (
+          r.key ??
+              ValueKey<String>(
+                '${r.runtimeType}#${seen[r.runtimeType] = (seen[r.runtimeType] ?? -1) + 1}',
+              ),
+          r,
+        ),
+    ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _rows = <_Row>[
+      for (final (k, w) in _keyed(widget.rows)) _Row(k, w, enter: false),
+    ];
+    _layout();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _animate = true);
+  }
+
+  @override
+  void didUpdateWidget(MSection old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  /// Merges the new rows into the current list. Rows that are gone are kept,
+  /// marked as exiting, at the spot they used to be in.
+  void _sync() {
+    final incoming = _keyed(widget.rows);
+    final incomingKeys = <Key>{for (final (k, _) in incoming) k};
+    final byKey = <Key, _Row>{for (final r in _rows) r.key: r};
+
+    Key? previous;
+    for (final r in _rows) {
+      if (!incomingKeys.contains(r.key) && !r.exiting) {
+        r.exiting = true;
+        r.anchor = previous;
+      }
+      previous = r.key;
+    }
+
+    final live = <_Row>[];
+    for (final (k, w) in incoming) {
+      final r = byKey[k] ?? _Row(k, w, enter: _animate);
+      r.child = w;
+      r.exiting = false; // also revives a row that was on its way out
+      live.add(r);
+    }
+
+    final leavingAfter = <Key?, List<_Row>>{};
+    for (final r in _rows) {
+      if (r.exiting) (leavingAfter[r.anchor] ??= <_Row>[]).add(r);
+    }
+    final merged = <_Row>[];
+    void emitLeaving(Key? after) {
+      for (final r in leavingAfter[after] ?? const <_Row>[]) {
+        merged.add(r);
+        emitLeaving(r.key);
+      }
+    }
+
+    emitLeaving(null);
+    for (final r in live) {
+      merged.add(r);
+      emitLeaving(r.key);
+    }
+    _rows = merged;
+    _layout();
+  }
+
+  /// Rounds the first and last row that is staying. Leaving rows keep the
+  /// shape they had.
+  void _layout() {
+    final live = <_Row>[
+      for (final r in _rows)
+        if (!r.exiting) r,
+    ];
+    for (var i = 0; i < live.length; i++) {
+      live[i].shape = _Shape(
+        top: i == 0 ? 28 : 6,
+        bottom: i == live.length - 1 ? 28 : 6,
+        gap: i == 0 ? 0 : 2,
+      );
+    }
+  }
+
+  void _dropped(_Row row) {
+    if (!mounted || !row.exiting || !_rows.contains(row)) return;
+    setState(() {
+      for (final r in _rows) {
+        if (r.anchor == row.key) r.anchor = row.anchor;
+      }
+      _rows.remove(row);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +320,7 @@ class MSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            title,
+            widget.title,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: scheme.primary,
@@ -166,22 +328,114 @@ class MSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        for (var i = 0; i < rows.length; i++)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
-            child: Material(
-              color: scheme.surfaceContainer,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(i == 0 ? 28 : 6),
-                  bottom: Radius.circular(i == rows.length - 1 ? 28 : 6),
+        for (final r in _rows)
+          _RowAnimation(
+            key: r.key,
+            enter: r.enter,
+            exiting: r.exiting,
+            onExited: () => _dropped(r),
+            child: TweenAnimationBuilder<_Shape>(
+              tween: _ShapeTween(end: r.shape),
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              builder: (context, s, child) => Padding(
+                padding: EdgeInsets.only(top: s.gap),
+                child: Material(
+                  color: scheme.surfaceContainer,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(s.top),
+                      bottom: Radius.circular(s.bottom),
+                    ),
+                  ),
+                  child: child,
                 ),
               ),
-              child: rows[i],
+              child: r.child,
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Grows, fades and nudges its child in when it first appears, and plays the
+/// same thing backwards when [exiting] turns true, then calls [onExited].
+class _RowAnimation extends StatefulWidget {
+  const _RowAnimation({
+    super.key,
+    required this.enter,
+    required this.exiting,
+    required this.onExited,
+    required this.child,
+  });
+
+  final bool enter;
+  final bool exiting;
+  final VoidCallback onExited;
+  final Widget child;
+
+  @override
+  State<_RowAnimation> createState() => _RowAnimationState();
+}
+
+class _RowAnimationState extends State<_RowAnimation>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    value: widget.enter ? 0 : 1,
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed && widget.exiting) {
+        widget.onExited();
+      }
+    });
+    if (widget.enter) _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(_RowAnimation old) {
+    super.didUpdateWidget(old);
+    if (widget.exiting != old.exiting) {
+      widget.exiting ? _controller.reverse() : _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: widget.exiting,
+      child: SizeTransition(
+        sizeFactor: _curve,
+        axisAlignment: -1,
+        child: FadeTransition(
+          opacity: _curve,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, -0.08),
+              end: Offset.zero,
+            ).animate(_curve),
+            child: widget.child,
+          ),
+        ),
+      ),
     );
   }
 }

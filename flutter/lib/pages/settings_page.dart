@@ -115,6 +115,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             if (_dynamicSupported)
               MSwitchRow(
+                key: const ValueKey<String>('dynamic-color'),
                 title: 'Dynamic color',
                 summary: 'Use colors from your wallpaper',
                 icon: Icons.wallpaper,
@@ -122,7 +123,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (v) => s.monet = v,
               ),
             if (!(_dynamicSupported && s.monet))
-              _SeedColorRow(settings: s),
+              _SeedColorRow(
+                key: const ValueKey<String>('seed-color'),
+                settings: s,
+              ),
             MSwitchRow(
               title: 'AMOLED dark',
               summary: 'Pure black background in the dark theme',
@@ -174,6 +178,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             if (outputDir.trim().isNotEmpty)
               MArrowRow(
+                key: const ValueKey<String>('reset-output'),
                 title: 'Reset output folder',
                 summary: 'Go back to Downloads/GS6Charts',
                 icon: Icons.restart_alt,
@@ -248,7 +253,7 @@ class _SettingsPageState extends State<SettingsPage> {
 /// A row of seed swatches (plus a custom hex picker) that regenerates the
 /// whole scheme live. Hidden while wallpaper colors drive the scheme.
 class _SeedColorRow extends StatelessWidget {
-  const _SeedColorRow({required this.settings});
+  const _SeedColorRow({super.key, required this.settings});
 
   final AppSettings settings;
 

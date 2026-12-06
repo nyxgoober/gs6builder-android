@@ -54,6 +54,7 @@ class FilesPage extends StatelessWidget {
           rows: <Widget>[
             for (final mv in c.mvs) ...<Widget>[
               MChoice(
+                key: ValueKey<(Object, String)>((mv, 'kind')),
                 title: 'Type',
                 value: '${mv['kind']}',
                 options: kMvTypes,
@@ -95,6 +96,7 @@ class FilesPage extends StatelessWidget {
             ),
             for (final chart in c.charts) ...<Widget>[
               MChoice(
+                key: ValueKey<(Object, String)>((chart, 'difficulty')),
                 title: 'Difficulty',
                 value: '${chart['difficulty']}',
                 options: kDifficulties,
@@ -198,12 +200,14 @@ class FilesPage extends StatelessWidget {
           ],
         ),
         MChoice(
+          key: ValueKey<(Object, String)>((v, 'type')),
           title: 'Vocal type',
           value: '${v['vocal_type'] ?? 'original_song'}',
           options: kVocalTypes,
           onSelect: (t) => c.setRow(v, 'vocal_type', t),
         ),
         MPad(
+          key: ValueKey<(Object, String)>((v, 'files')),
           children: <Widget>[
             MFileRow(
               label: 'Audio',

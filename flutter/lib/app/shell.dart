@@ -268,11 +268,35 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
         bodyOverlays: keyboardUp
             ? null
             : <Widget>[
+                // One continuous fade from the content down behind the tab
+                // bar, so there is no hard edge in the gap above it.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: barHeight + inset + kActionRowHeight + 16,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: <Color>[
+                            scheme.surface.withValues(alpha: 0),
+                            scheme.surface.withValues(alpha: 0.92),
+                            scheme.surface.withValues(alpha: 0.92),
+                          ],
+                          stops: const <double>[0, 0.3, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned(
                   left: 0,
                   right: 0,
                   bottom: barHeight + inset,
-                  child: _ActionRow(controller: c, fade: true),
+                  child: _ActionRow(controller: c, solid: false),
                 ),
               ],
         body: _pages(bottomPad),
@@ -284,7 +308,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
         body: Column(
           children: <Widget>[
             Expanded(child: _pages(16)),
-            if (!keyboardUp) _ActionRow(controller: c, fade: false),
+            if (!keyboardUp) _ActionRow(controller: c, solid: true),
           ],
         ),
         bottomNavigationBar: keyboardUp
@@ -334,13 +358,13 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
 
 /// Build zip + Compile. Compile turns primary once everything required is in.
 class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.controller, required this.fade});
+  const _ActionRow({required this.controller, required this.solid});
 
   final HyoshiController controller;
 
-  /// Fade the page out above the buttons (glass layout, where the page runs
-  /// behind them).
-  final bool fade;
+  /// True in the plain layout, where the row sits on a solid background. In the
+  /// glass layout the shell paints one fade behind the row and the tab bar.
+  final bool solid;
 
   @override
   Widget build(BuildContext context) {
@@ -375,18 +399,7 @@ class _ActionRow extends StatelessWidget {
         ),
       ),
     );
-    if (!fade) return ColoredBox(color: bg, child: row);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[bg.withValues(alpha: 0), bg],
-          stops: const <double>[0, 0.35],
-        ),
-      ),
-      child: Padding(padding: const EdgeInsets.only(top: 16), child: row),
-    );
+    return solid ? ColoredBox(color: bg, child: row) : row;
   }
 }
 
