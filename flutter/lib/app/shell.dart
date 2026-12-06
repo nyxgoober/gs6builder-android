@@ -385,6 +385,7 @@ class _ActionRow extends StatelessWidget {
             Expanded(
               child: SizedBox.expand(
                 child: MButton(
+                  floating: true,
                   onPressed: c.ready && !c.busy ? c.buildZip : null,
                   child: const Text('Build zip'),
                 ),
@@ -393,6 +394,7 @@ class _ActionRow extends StatelessWidget {
             Expanded(
               child: SizedBox.expand(
                 child: MButton(
+                  floating: true,
                   primary: canCompile,
                   onPressed: c.busy ? null : c.onCompilePressed,
                   child: const Text('Compile'),

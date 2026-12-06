@@ -1,7 +1,5 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassQuality;
 import 'package:material_ui/material_ui.dart';
 
 import '../glass/glass.dart';
@@ -391,11 +389,10 @@ class _MSectionState extends State<MSection> {
         ),
         const SizedBox(height: 8),
         if (liquid)
-          // One glass surface per section, at the cheap quality: sections
-          // scroll, and a refracting shader per row would not keep up.
-          HyoshiLiquidBackdrop(
-            borderRadius: BorderRadius.circular(28),
-            quality: GlassQuality.minimal,
+          // A translucent panel, not a backdrop read: the page behind is a
+          // soft colour wash, so blurring it would cost a full-screen pass
+          // per section on every scrolled frame for no visible gain.
+          _GlassPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: rows,
@@ -533,11 +530,17 @@ class MButton extends StatelessWidget {
     required this.onPressed,
     required this.child,
     this.primary = false,
+    this.floating = false,
   });
 
   final VoidCallback? onPressed;
   final Widget child;
   final bool primary;
+
+  /// In the liquid style, true for a button that floats over scrolling
+  /// content and so gets real glass. Buttons inside a panel get the cheap
+  /// translucent fill.
+  final bool floating;
 
   @override
   Widget build(BuildContext context) {
@@ -556,7 +559,12 @@ class MButton extends StatelessWidget {
             onPressed!();
           };
     if (HyoshiGlassMode.of(context)) {
-      return _GlassButton(onPressed: handler, primary: primary, child: child);
+      return _GlassButton(
+        onPressed: handler,
+        primary: primary,
+        floating: floating,
+        child: child,
+      );
     }
     return primary
         ? FilledButton(onPressed: handler, style: style, child: child)
@@ -570,11 +578,13 @@ class _GlassButton extends StatelessWidget {
   const _GlassButton({
     required this.onPressed,
     required this.primary,
+    required this.floating,
     required this.child,
   });
 
   final VoidCallback? onPressed;
   final bool primary;
+  final bool floating;
   final Widget child;
 
   static const double _radius = 28;
@@ -585,31 +595,87 @@ class _GlassButton extends StatelessWidget {
     final scheme = theme.colorScheme;
     final enabled = onPressed != null;
     final shape = BorderRadius.circular(_radius);
+    final label = InkWell(
+      onTap: onPressed,
+      borderRadius: shape,
+      child: Container(
+        alignment: Alignment.center,
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        child: DefaultTextStyle.merge(
+          style: theme.textTheme.labelLarge!.copyWith(
+            color: primary ? scheme.onPrimary : scheme.onSurface,
+          ),
+          child: child,
+        ),
+      ),
+    );
+    final Widget surface = floating
+        // Over scrolling content, so there is something to bend.
+        ? HyoshiLiquidBackdrop(
+            borderRadius: shape,
+            tint: primary ? scheme.primary.withValues(alpha: 0.78) : null,
+            child: label,
+          )
+        // Inside a panel: a flat translucent fill, no backdrop read.
+        : DecoratedBox(
+            decoration: _glassDecoration(
+              theme,
+              radius: shape,
+              fill: primary
+                  ? scheme.primary.withValues(alpha: 0.85)
+                  : scheme.onSurface.withValues(alpha: 0.08),
+            ),
+            child: label,
+          );
     return Opacity(
       opacity: enabled ? 1 : 0.38,
       child: HyoshiGlassPress(
         radius: _radius,
         enabled: enabled,
-        child: HyoshiLiquidBackdrop(
-          borderRadius: shape,
-          tint: primary ? scheme.primary.withValues(alpha: 0.78) : null,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: shape,
-            child: Container(
-              alignment: Alignment.center,
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: DefaultTextStyle.merge(
-                style: theme.textTheme.labelLarge!.copyWith(
-                  color: primary ? scheme.onPrimary : scheme.onSurface,
-                ),
-                child: child,
-              ),
-            ),
-          ),
+        child: surface,
+      ),
+    );
+  }
+}
+
+/// A translucent fill with a light rim. No blur, so it costs nothing extra
+/// to scroll.
+BoxDecoration _glassDecoration(
+  ThemeData theme, {
+  required BorderRadius radius,
+  required Color fill,
+}) {
+  final dark = theme.brightness == Brightness.dark;
+  return BoxDecoration(
+    color: fill,
+    borderRadius: radius,
+    border: Border.all(
+      color: Colors.white.withValues(alpha: dark ? 0.14 : 0.55),
+    ),
+  );
+}
+
+/// The panel behind a section in the liquid style.
+class _GlassPanel extends StatelessWidget {
+  const _GlassPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(28);
+    return DecoratedBox(
+      decoration: _glassDecoration(
+        theme,
+        radius: radius,
+        fill: theme.colorScheme.surfaceContainer.withValues(
+          alpha: dark ? 0.55 : 0.60,
         ),
       ),
+      child: ClipRRect(borderRadius: radius, child: child),
     );
   }
 }
