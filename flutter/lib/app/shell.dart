@@ -5,6 +5,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassScaffold, GlassTab, GlassTabBar;
 import 'package:material_ui/material_ui.dart';
 
+import '../glass/glass.dart';
 import '../pages/files_page.dart';
 import '../pages/metadata_page.dart';
 import '../pages/settings_page.dart';
@@ -243,7 +244,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
 
     final Widget scaffold;
     double toastBottom;
-    if (s.glassBar) {
+    if (s.glassBar || s.liquid) {
       final tabBar = GlassTabBar.bottom(
         selectedIndex: barIndex,
         onTabSelected: _onTab,
@@ -270,7 +271,8 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
             : <Widget>[
                 // One continuous fade from the content down behind the tab
                 // bar, so there is no hard edge in the gap above it.
-                Positioned(
+                if (!s.liquid)
+                  Positioned(
                   left: 0,
                   right: 0,
                   bottom: 0,
@@ -299,7 +301,9 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
                   child: _ActionRow(controller: c, solid: false),
                 ),
               ],
-        body: _pages(bottomPad),
+        body: s.liquid
+            ? HyoshiAmbient(child: _pages(bottomPad))
+            : _pages(bottomPad),
       );
     } else {
       toastBottom = kActionRowHeight + 96;

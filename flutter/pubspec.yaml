@@ -27,6 +27,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # LGPL-3.0 text for the Mornye-derived files; shown on the Licenses page.
+    - third_party/mornye/LICENSE
+    - third_party/mornye/COPYING
   fonts:
     - family: Inter
       fonts:

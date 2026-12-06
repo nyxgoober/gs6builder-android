@@ -1,29 +1,34 @@
 # Hyoshi glass layer
 
-A small set of wrappers used by the future Flutter UI. Scope is intentionally
-limited to the glass components — no form pages, no Python bridge yet.
+A small set of wrappers around the shader glass. Scope is intentionally
+limited to the glass components.
 
 ## Files
 
-| File | Role |
-|---|---|
-| `glass_tokens.dart` | Clarity default, quantized blur radii, radii, chrome thresholds |
-| `hyoshi_glass_surface.dart` | Frosted surface with shader-support and high-contrast fallbacks |
-| `hyoshi_chrome_controller.dart` | Collapse-on-deliberate-drag controller for the nav bar |
-| `glass.dart` | Barrel export |
+| File | Role | License |
+|---|---|---|
+| `glass_tokens.dart` | Clarity default, quantized blur radii, radii, chrome thresholds | AGPL-3.0 |
+| `hyoshi_glass_surface.dart` | Frosted surface with shader-support and high-contrast fallbacks | AGPL-3.0 |
+| `hyoshi_chrome_controller.dart` | Collapse-on-deliberate-drag controller for the nav bar | AGPL-3.0 |
+| `glass_mode.dart` | `HyoshiGlassMode` (is the liquid style on?) and the colour field behind the pages | AGPL-3.0 |
+| `glass_press.dart` | Swell, lean and pointer light on press (from Mornye) | **LGPL-3.0-only** |
+| `liquid_backdrop.dart` | One bounded surface of the glass package (from Mornye) | **LGPL-3.0-only** |
+| `glass.dart` | Barrel export | AGPL-3.0 |
 
 The shader-based liquid glass, scaffold and tab bar come from the MIT-licensed
 `liquid_glass_widgets` package. `lib/main.dart` is a component gallery, not the
 product UI.
 
-## Approach
+## Interface style
 
-- Reuse four blur filters instead of constructing one per clarity frame.
-- Gate translucency on `ImageFilter.isShaderFilterSupported` and high contrast.
-- Share a chrome controller between the scroll body and the bottom bar so only
-  deliberate vertical drags hide navigation.
-- Read clarity from a single token source so later settings can drive it.
+Settings > Appearance > Interface style switches between Material and Liquid
+glass. In Liquid glass each section is one glass panel (cheap quality, since it
+scrolls), buttons are glass pills with the press response, the tab bar is
+always glass, and a soft colour field sits behind the pages for the glass to
+bend.
 
-This code was written from the public APIs and techniques used by other
-Flutter glass implementations; no source files were copied. See
-`docs/THIRD_PARTY.md` for licenses and attribution.
+## Licensing
+
+`glass_press.dart` and `liquid_backdrop.dart` are derived from Mornye
+(LGPL-3.0-only) and keep that license and their notices. Everything else here
+was written for Hyoshi. See `docs/THIRD_PARTY.md` and `third_party/mornye/`.

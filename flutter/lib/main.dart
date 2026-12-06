@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,19 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await LiquidGlassWidgets.initialize();
+
+  // Shows the Mornye-derived files' license on the Licenses page.
+  LicenseRegistry.addLicense(() async* {
+    final lgpl = await rootBundle.loadString('third_party/mornye/LICENSE');
+    final gpl = await rootBundle.loadString('third_party/mornye/COPYING');
+    yield LicenseEntryWithLineBreaks(
+      <String>['Mornye (glass press and liquid backdrop)'],
+      'Copyright 2026 zarzet\n'
+      'https://github.com/mornyeapp/mornye\n\n'
+      'Portions: lib/glass/glass_press.dart, lib/glass/liquid_backdrop.dart\n\n'
+      '$lgpl\n\n----------------------------------------\n\n$gpl',
+    );
+  });
 
   final settings = await AppSettings.load();
   // Swap MemoryBridgeClient for the embedded-Python transport when it exists.

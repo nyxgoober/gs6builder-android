@@ -1,0 +1,39 @@
+# Third-party code and licenses
+
+Hyoshi is distributed under the **GNU Affero General Public License v3**
+(see `LICENSE` at the repository root). This file lists what else is in it.
+
+## Code copied or derived into this repository
+
+| Hyoshi file | Derived from | License | Changes |
+|---|---|---|---|
+| `lib/glass/glass_press.dart` | `lib/widgets/mornye_glass_press.dart` | LGPL-3.0-only | Renamed `HyoshiGlassPress`; `MornyeMotion.glassPressSpring` replaced by a local spring (300 ms, 0.25 bounce); reduce-motion check uses `MediaQuery.disableAnimationsOf` only. |
+| `lib/glass/liquid_backdrop.dart` | `lib/widgets/mornye_liquid_backdrop.dart` | LGPL-3.0-only | Renamed `HyoshiLiquidBackdrop`; removed `GlassWindowSpace`, held-lens/pinch options and Mornye theme lookups; quality is a parameter. |
+
+Source: <https://github.com/mornyeapp/mornye>, Copyright 2026 zarzet.
+
+The license texts are in `third_party/mornye/` (`LICENSE` is the LGPL-3.0,
+`COPYING` the GPL-3.0 it is written on top of, `NOTICE` is Mornye's own
+notice). They are bundled as assets and appear on the app's Licenses page.
+
+Each derived file keeps an `SPDX-License-Identifier: LGPL-3.0-only` header, the
+copyright line of the original and a note of what was changed. **Those files
+stay under the LGPL-3.0**; if you modify them, say so in the header and keep
+the notice. The rest of Hyoshi is AGPL-3.0, and the combined app is distributed
+under the AGPL-3.0. The LGPL-3.0 is the GPL-3.0 plus extra permissions, and the
+GPL-3.0 and AGPL-3.0 allow being combined (GPL-3.0 section 13, AGPL-3.0
+section 13), so the two sit together in one app.
+
+Keep the AGPL license text at the repository root next to this file.
+
+## Packages
+
+| Package | License | Use |
+|---|---|---|
+| `liquid_glass_widgets` | MIT | Shader glass, glass scaffold and tab bar. Not copied; used as a dependency. |
+| other pub dependencies | see Licenses page | Flutter lists them automatically. |
+
+Mornye's own glass is built on the same `liquid_glass_widgets` package, so
+nothing from Mornye's LGPL layer is needed to use it.
+
+*This is a summary, not legal advice.*

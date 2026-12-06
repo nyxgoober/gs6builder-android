@@ -42,6 +42,12 @@ class AppSettings extends ChangeNotifier {
   int get fontChoice => _int('font_choice', 0);
   set fontChoice(int value) => _putInt('font_choice', value);
 
+  /// 0 = Material, 1 = Liquid glass (glass sections, buttons and chrome).
+  int get uiMode => _int('ui_mode', 0);
+  set uiMode(int value) => _putInt('ui_mode', value);
+
+  bool get liquid => uiMode == 1;
+
   bool get glassBar => _bool('glass_bar', true);
   set glassBar(bool value) => _putBool('glass_bar', value);
 

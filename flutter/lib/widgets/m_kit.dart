@@ -1,6 +1,10 @@
 import 'dart:ui' show lerpDouble;
 
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassQuality;
 import 'package:material_ui/material_ui.dart';
+
+import '../glass/glass.dart';
 
 // Building blocks for the Material look: grouped rows in rounded cards, tonal
 // buttons, big collapsing page titles. They mirror MaterialKit.kt.
@@ -177,7 +181,7 @@ class _Shape {
 }
 
 class _ShapeTween extends Tween<_Shape> {
-  _ShapeTween({super.begin, super.end});
+  _ShapeTween({super.end});
 
   @override
   _Shape lerp(double t) => _Shape.lerp(begin!, end!, t);
@@ -310,10 +314,68 @@ class _MSectionState extends State<MSection> {
     });
   }
 
+  /// A row of the liquid-glass layout: no card of its own, only a hairline
+  /// above it. The whole section is one glass panel.
+  Widget _liquidRow(_Row r, ColorScheme scheme) {
+    return TweenAnimationBuilder<_Shape>(
+      tween: _ShapeTween(end: r.shape),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      builder: (context, s, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          border: s.gap == 0
+              ? null
+              : Border(
+                  top: BorderSide(
+                    color: scheme.onSurface.withValues(alpha: 0.10),
+                    width: s.gap / 2,
+                  ),
+                ),
+        ),
+        child: child,
+      ),
+      child: r.child,
+    );
+  }
+
+  Widget _materialRow(_Row r, ColorScheme scheme) {
+    return TweenAnimationBuilder<_Shape>(
+      tween: _ShapeTween(end: r.shape),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      builder: (context, s, child) => Padding(
+        padding: EdgeInsets.only(top: s.gap),
+        child: Material(
+          color: scheme.surfaceContainer,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(s.top),
+              bottom: Radius.circular(s.bottom),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+      child: r.child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final liquid = HyoshiGlassMode.of(context);
+    final rows = <Widget>[
+      for (final r in _rows)
+        _RowAnimation(
+          key: r.key,
+          enter: r.enter,
+          exiting: r.exiting,
+          onExited: () => _dropped(r),
+          child: liquid ? _liquidRow(r, scheme) : _materialRow(r, scheme),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -328,33 +390,19 @@ class _MSectionState extends State<MSection> {
           ),
         ),
         const SizedBox(height: 8),
-        for (final r in _rows)
-          _RowAnimation(
-            key: r.key,
-            enter: r.enter,
-            exiting: r.exiting,
-            onExited: () => _dropped(r),
-            child: TweenAnimationBuilder<_Shape>(
-              tween: _ShapeTween(end: r.shape),
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOutCubic,
-              builder: (context, s, child) => Padding(
-                padding: EdgeInsets.only(top: s.gap),
-                child: Material(
-                  color: scheme.surfaceContainer,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(s.top),
-                      bottom: Radius.circular(s.bottom),
-                    ),
-                  ),
-                  child: child,
-                ),
-              ),
-              child: r.child,
+        if (liquid)
+          // One glass surface per section, at the cheap quality: sections
+          // scroll, and a refracting shader per row would not keep up.
+          HyoshiLiquidBackdrop(
+            borderRadius: BorderRadius.circular(28),
+            quality: GlassQuality.minimal,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
             ),
-          ),
+          )
+        else
+          ...rows,
       ],
     );
   }
@@ -424,7 +472,7 @@ class _RowAnimationState extends State<_RowAnimation>
       ignoring: widget.exiting,
       child: SizeTransition(
         sizeFactor: _curve,
-        axisAlignment: -1,
+        alignment: Alignment.topCenter,
         child: FadeTransition(
           opacity: _curve,
           child: SlideTransition(
@@ -507,9 +555,62 @@ class MButton extends StatelessWidget {
             tick();
             onPressed!();
           };
+    if (HyoshiGlassMode.of(context)) {
+      return _GlassButton(onPressed: handler, primary: primary, child: child);
+    }
     return primary
         ? FilledButton(onPressed: handler, style: style, child: child)
         : FilledButton.tonal(onPressed: handler, style: style, child: child);
+  }
+}
+
+/// [MButton] in the liquid-glass style: a glass pill that swells under the
+/// finger. A primary button is tinted with the theme's primary colour.
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({
+    required this.onPressed,
+    required this.primary,
+    required this.child,
+  });
+
+  final VoidCallback? onPressed;
+  final bool primary;
+  final Widget child;
+
+  static const double _radius = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final enabled = onPressed != null;
+    final shape = BorderRadius.circular(_radius);
+    return Opacity(
+      opacity: enabled ? 1 : 0.38,
+      child: HyoshiGlassPress(
+        radius: _radius,
+        enabled: enabled,
+        child: HyoshiLiquidBackdrop(
+          borderRadius: shape,
+          tint: primary ? scheme.primary.withValues(alpha: 0.78) : null,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: shape,
+            child: Container(
+              alignment: Alignment.center,
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              child: DefaultTextStyle.merge(
+                style: theme.textTheme.labelLarge!.copyWith(
+                  color: primary ? scheme.onPrimary : scheme.onSurface,
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

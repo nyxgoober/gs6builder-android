@@ -141,9 +141,16 @@ class _SettingsPageState extends State<SettingsPage> {
               selected: s.fontChoice,
               onSelect: (i) => s.fontChoice = i,
             ),
+            MDropdownRow(
+              title: 'Interface style',
+              icon: Icons.blur_on,
+              options: const <String>['Material', 'Liquid glass'],
+              selected: s.uiMode,
+              onSelect: (i) => s.uiMode = i,
+            ),
             MSwitchRow(
               title: 'Liquid glass tab bar',
-              summary: 'Turn off for the plain Material bar',
+              summary: 'Turn off for the plain Material bar (always on in Liquid glass)',
               icon: Icons.grid_view,
               value: s.glassBar,
               onChanged: (v) => s.glassBar = v,

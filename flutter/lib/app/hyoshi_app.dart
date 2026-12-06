@@ -1,6 +1,7 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../glass/glass.dart';
 import '../widgets/m_kit.dart';
 import 'app_controller.dart';
 import 'app_settings.dart';
@@ -30,9 +31,12 @@ class HyoshiApp extends StatelessWidget {
               2 => ThemeMode.dark,
               _ => ThemeMode.system,
             },
-            builder: (context, child) => HapticsScope(
-              tick: controller.tick,
-              child: Material(type: MaterialType.transparency, child: child!),
+            builder: (context, child) => HyoshiGlassMode(
+              liquid: settings.liquid,
+              child: HapticsScope(
+                tick: controller.tick,
+                child: Material(type: MaterialType.transparency, child: child!),
+              ),
             ),
             home: HyoshiShell(controller: controller, settings: settings),
           );
