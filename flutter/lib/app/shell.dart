@@ -49,6 +49,11 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     (_) => ScrollController(),
   );
   int _page = 0;
+
+  /// Tab we are animating towards after a tap. While set, the pages that fly
+  /// past on the way must not move the bar's selection.
+  int? _navTarget;
+  int _navToken = 0;
   bool _importOpen = false;
   String? _toast;
   Timer? _toastTimer;
@@ -152,11 +157,21 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     final page = index - 1;
     if (page == _page) return;
     c.tick();
-    _pager.animateToPage(
-      page,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
+    final token = ++_navToken;
+    setState(() {
+      _page = page;
+      _navTarget = page;
+    });
+    _pager
+        .animateToPage(
+          page,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        )
+        .whenComplete(() {
+          // A newer tap owns the target now; only clear our own.
+          if (token == _navToken) _navTarget = null;
+        });
   }
 
   Future<void> _openImport() async {
@@ -187,6 +202,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     return PageView(
       controller: _pager,
       onPageChanged: (page) {
+        if (_navTarget != null) return;
         c.tick();
         setState(() => _page = page);
       },
