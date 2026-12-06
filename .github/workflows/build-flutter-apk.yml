@@ -26,6 +26,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Caches Gradle downloads so most builds don't hit Maven Central, which
+      # rate-limits (HTTP 429) GitHub's shared runner IPs.
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -53,7 +58,15 @@ jobs:
 
       - name: Build release APK (arm64)
         working-directory: flutter
-        run: flutter build apk --release --target-platform android-arm64
+        # Retry: a 429 from Maven Central is temporary, and Flutter's own
+        # single retry is too quick to outlast it.
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --target-platform android-arm64 && exit 0
+            echo "Build failed (attempt $i), retrying in 60s"
+            sleep 60
+          done
+          exit 1
 
       - name: Stage APK with checksum
         id: apk
