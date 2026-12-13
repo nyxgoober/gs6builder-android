@@ -10,7 +10,12 @@ limited to the glass components.
 | `glass_tokens.dart` | Clarity default, quantized blur radii, radii, chrome thresholds | AGPL-3.0 |
 | `hyoshi_glass_surface.dart` | Frosted surface with shader-support and high-contrast fallbacks | AGPL-3.0 |
 | `hyoshi_chrome_controller.dart` | Collapse-on-deliberate-drag controller for the nav bar | AGPL-3.0 |
-| `glass_mode.dart` | `HyoshiGlassMode` (is the liquid style on?) and the colour field behind the pages | AGPL-3.0 |
+| `glass_mode.dart` | `HyoshiGlassMode` (is the liquid style on?) and the background behind the pages (colour wash or gradient) | AGPL-3.0 |
+| `glass_rim.dart` | The lit edge shared by every glass button | AGPL-3.0 |
+| `glass_panel.dart` | Tinted glass behind menus and dialogs | AGPL-3.0 |
+| `glass_field.dart` | Glass-capsule text field | AGPL-3.0 |
+| `glass_menu.dart` | The pouring glass dropdown (from Mornye) | **LGPL-3.0-only** |
+| `glass_dialog.dart` | Glass alert and its no-fade route (from Mornye) | **LGPL-3.0-only** |
 | `glass_press.dart` | Swell, lean and pointer light on press (from Mornye) | **LGPL-3.0-only** |
 | `liquid_backdrop.dart` | One bounded surface of the glass package (from Mornye) | **LGPL-3.0-only** |
 | `glass.dart` | Barrel export | AGPL-3.0 |
@@ -29,6 +34,7 @@ bend.
 
 ## Licensing
 
-`glass_press.dart` and `liquid_backdrop.dart` are derived from Mornye
+`glass_press.dart`, `liquid_backdrop.dart`, `glass_menu.dart` and
+`glass_dialog.dart` are derived from Mornye
 (LGPL-3.0-only) and keep that license and their notices. Everything else here
 was written for Hyoshi. See `docs/THIRD_PARTY.md` and `third_party/mornye/`.

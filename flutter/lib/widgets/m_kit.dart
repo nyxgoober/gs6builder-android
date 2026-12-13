@@ -1,5 +1,6 @@
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../glass/glass.dart';
@@ -17,8 +18,7 @@ class HapticsScope extends InheritedWidget {
   final VoidCallback tick;
 
   static VoidCallback of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<HapticsScope>()?.tick ??
-      () {};
+      context.dependOnInheritedWidgetOfExactType<HapticsScope>()?.tick ?? () {};
 
   @override
   bool updateShouldNotify(HapticsScope oldWidget) => tick != oldWidget.tick;
@@ -54,21 +54,71 @@ class MPage extends StatelessWidget {
           delegate: _LargeTitleDelegate(
             title: title,
             topInset: top,
-            background: scheme.surface,
-            scrolled: scheme.surfaceContainer,
+            // Over a background the header paints nothing, and the rows are
+            // clipped at its lower edge instead.
+            background: HyoshiGlassMode.backdropOf(context)
+                ? Colors.transparent
+                : scheme.surface,
+            scrolled: HyoshiGlassMode.backdropOf(context)
+                ? Colors.transparent
+                : scheme.surfaceContainer,
             textColor: scheme.onSurface,
           ),
         ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
-          sliver: SliverList.separated(
-            itemCount: children.length,
-            itemBuilder: (context, index) => children[index],
-            separatorBuilder: (_, _) => const SizedBox(height: 20),
+        _SliverClipUnderHeader(
+          sliver: SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+            sliver: SliverList.separated(
+              itemCount: children.length,
+              itemBuilder: (context, index) => children[index],
+              separatorBuilder: (_, _) => const SizedBox(height: 20),
+            ),
           ),
         ),
       ],
     );
+  }
+}
+
+/// Stops a sliver painting underneath the pinned header above it, so the
+/// header can be see-through. A hard rectangular clip: no blur, no layer mask.
+class _SliverClipUnderHeader extends SingleChildRenderObjectWidget {
+  const _SliverClipUnderHeader({required Widget sliver}) : super(child: sliver);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSliverClipUnderHeader();
+}
+
+class _RenderSliverClipUnderHeader extends RenderProxySliver {
+  final LayerHandle<ClipRectLayer> _clip = LayerHandle<ClipRectLayer>();
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final top = constraints.overlap;
+    if (top <= 0 || !(geometry?.visible ?? false)) {
+      _clip.layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    _clip.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      Rect.fromLTWH(
+        0,
+        top,
+        constraints.crossAxisExtent,
+        constraints.viewportMainAxisExtent,
+      ),
+      super.paint,
+      oldLayer: _clip.layer,
+    );
+  }
+
+  @override
+  void dispose() {
+    _clip.layer = null;
+    super.dispose();
   }
 }
 
@@ -112,7 +162,12 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
     return ColoredBox(
       color: Color.lerp(background, scrolled, t)!,
       child: Padding(
-        padding: EdgeInsets.only(top: topInset, left: 16, right: 16, bottom: 18),
+        padding: EdgeInsets.only(
+          top: topInset,
+          left: 16,
+          right: 16,
+          bottom: 18,
+        ),
         child: Align(
           alignment: Alignment.bottomLeft,
           child: Text(
@@ -172,10 +227,10 @@ class _Shape {
   final double gap;
 
   static _Shape lerp(_Shape a, _Shape b, double t) => _Shape(
-        top: lerpDouble(a.top, b.top, t)!,
-        bottom: lerpDouble(a.bottom, b.bottom, t)!,
-        gap: lerpDouble(a.gap, b.gap, t)!,
-      );
+    top: lerpDouble(a.top, b.top, t)!,
+    bottom: lerpDouble(a.bottom, b.bottom, t)!,
+    gap: lerpDouble(a.gap, b.gap, t)!,
+  );
 }
 
 class _ShapeTween extends Tween<_Shape> {
@@ -595,6 +650,11 @@ class _GlassButton extends StatelessWidget {
     final scheme = theme.colorScheme;
     final enabled = onPressed != null;
     final shape = BorderRadius.circular(_radius);
+    final ink = primary ? scheme.onPrimary : scheme.onSurface;
+    // Disabled buttons dim their own colours. An Opacity around the whole
+    // button would draw it into a separate layer, where the glass has no
+    // backdrop to refract (and costs an extra pass every frame).
+    final foreground = enabled ? ink : scheme.onSurface.withValues(alpha: 0.38);
     final label = InkWell(
       onTap: onPressed,
       borderRadius: shape,
@@ -602,37 +662,45 @@ class _GlassButton extends StatelessWidget {
         alignment: Alignment.center,
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        child: DefaultTextStyle.merge(
-          style: theme.textTheme.labelLarge!.copyWith(
-            color: primary ? scheme.onPrimary : scheme.onSurface,
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: DefaultTextStyle.merge(
+            style: theme.textTheme.labelLarge!.copyWith(color: foreground),
+            child: child,
           ),
-          child: child,
         ),
       ),
     );
+    final filled = primary && enabled;
     final Widget surface = floating
         // Over scrolling content, so there is something to bend.
         ? HyoshiLiquidBackdrop(
             borderRadius: shape,
-            tint: primary ? scheme.primary.withValues(alpha: 0.78) : null,
+            tint: filled ? scheme.primary.withValues(alpha: 0.78) : null,
+            smoothCorners: false,
+            // The shared rim below replaces the material's own.
+            outline: false,
             child: label,
           )
         // Inside a panel: a flat translucent fill, no backdrop read.
         : DecoratedBox(
-            decoration: _glassDecoration(
-              theme,
-              radius: shape,
-              fill: primary
+            decoration: BoxDecoration(
+              color: filled
                   ? scheme.primary.withValues(alpha: 0.85)
-                  : scheme.onSurface.withValues(alpha: 0.08),
+                  : scheme.onSurface.withValues(alpha: enabled ? 0.08 : 0.04),
+              borderRadius: shape,
             ),
             child: label,
           );
-    return Opacity(
-      opacity: enabled ? 1 : 0.38,
-      child: HyoshiGlassPress(
-        radius: _radius,
-        enabled: enabled,
+    return HyoshiGlassPress(
+      radius: _radius,
+      enabled: enabled,
+      child: CustomPaint(
+        foregroundPainter: GlassRimPainter(
+          radius: _radius,
+          brightness: theme.brightness,
+          strength: enabled ? 1 : 0.45,
+        ),
         child: surface,
       ),
     );
@@ -747,7 +815,9 @@ class MSwitchRow extends StatelessWidget {
             Expanded(child: _RowTexts(title, summary)),
             const SizedBox(width: 16),
             // The whole row is the tap target; the switch only displays state.
-            IgnorePointer(child: Switch(value: value, onChanged: (_) {})),
+            IgnorePointer(
+              child: Switch(value: value, onChanged: (_) {}),
+            ),
           ],
         ),
       ),
@@ -821,6 +891,35 @@ class MDropdownRow extends StatelessWidget {
     final current = selected >= 0 && selected < options.length
         ? options[selected]
         : '';
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: <Widget>[
+          _leadingIcon(context, icon),
+          Expanded(child: _RowTexts(title, current)),
+          const SizedBox(width: 16),
+          Icon(Icons.expand_more, size: 20, color: scheme.onSurfaceVariant),
+        ],
+      ),
+    );
+    if (HyoshiGlassMode.of(context)) {
+      return Builder(
+        builder: (rowContext) => InkWell(
+          onTap: () async {
+            tick();
+            final index = await showHyoshiGlassMenu(
+              context: rowContext,
+              options: options,
+              selected: selected,
+            );
+            if (index == null || !rowContext.mounted) return;
+            tick();
+            onSelect(index);
+          },
+          child: row,
+        ),
+      );
+    }
     return PopupMenuButton<int>(
       tooltip: '',
       position: PopupMenuPosition.under,
@@ -847,21 +946,7 @@ class MDropdownRow extends StatelessWidget {
             ),
           ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: <Widget>[
-            _leadingIcon(context, icon),
-            Expanded(child: _RowTexts(title, current)),
-            const SizedBox(width: 16),
-            Icon(
-              Icons.expand_more,
-              size: 20,
-              color: scheme.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
+      child: row,
     );
   }
 }
@@ -1028,18 +1113,14 @@ class _MTextFieldState extends State<MTextField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return HyoshiTextField(
       controller: _controller,
       onChanged: widget.onChanged,
+      label: widget.label,
+      helper: widget.hint,
       keyboardType: widget.number
           ? const TextInputType.numberWithOptions(signed: true)
           : TextInputType.text,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        helperText: widget.hint,
-        helperMaxLines: 3,
-        border: const OutlineInputBorder(),
-      ),
     );
   }
 }

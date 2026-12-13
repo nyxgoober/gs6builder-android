@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_controller.dart';
 import '../app/app_info.dart';
 import '../app/app_settings.dart';
+import '../app/popups.dart';
+import '../glass/glass.dart';
 import '../widgets/m_kit.dart';
 
 /// Preset seed colors; the first entry restores the default scheme.
@@ -45,34 +47,41 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
-    DynamicColorPlugin.getCorePalette().then((palette) {
-      if (mounted) setState(() => _dynamicSupported = palette != null);
-    }).catchError((Object _) {});
+    DynamicColorPlugin.getCorePalette()
+        .then((palette) {
+          if (mounted) setState(() => _dynamicSupported = palette != null);
+        })
+        .catchError((Object _) {});
   }
 
   HyoshiController get c => widget.controller;
   AppSettings get s => widget.settings;
 
   void _showAppInfo() {
-    showDialog<void>(
+    showHyoshiDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('App info'),
-        content: const SingleChildScrollView(
-          child: SelectionArea(
-            child: Text(
-              'Hyoshi $kAppVersion\n\n'
-              'Unofficial fork, AGPL-3.0. Not maintained by YumYummity or '
-              'prodeode.\n\n'
-              'Chart core: GridlessSekai6 builder (Python).\n\n'
-              'github.com/$kRepo',
+      builder: (dialogContext) => HyoshiAlert(
+        title: 'App info',
+        content: const Column(
+          spacing: 16,
+          children: <Widget>[
+            _AppIcon(size: 96),
+            SelectionArea(
+              child: Text(
+                'Hyoshi $kAppVersion\n\n'
+                'Unofficial fork, AGPL-3.0. Not maintained by YumYummity or '
+                'prodeode.\n\n'
+                'Chart core: GridlessSekai6 builder (Python).\n\n'
+                'github.com/$kRepo',
+              ),
             ),
-          ),
+          ],
         ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
+        actions: <AlertAction>[
+          AlertAction(
+            'OK',
+            () => Navigator.of(dialogContext).pop(),
+            primary: true,
           ),
         ],
       ),
@@ -100,10 +109,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(width: 16),
-                    Text(
-                      'Theme',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
+                    Text('Theme', style: Theme.of(context).textTheme.bodyLarge),
                   ],
                 ),
                 MSegmented(
@@ -148,6 +154,18 @@ class _SettingsPageState extends State<SettingsPage> {
               selected: s.uiMode,
               onSelect: (i) => s.uiMode = i,
             ),
+            MDropdownRow(
+              title: 'Background',
+              icon: Icons.gradient,
+              options: const <String>['Default', 'Gradient'],
+              selected: s.bgGradient ? 1 : 0,
+              onSelect: (i) => s.bgGradient = i == 1,
+            ),
+            if (s.bgGradient)
+              _GradientRow(
+                key: const ValueKey<String>('gradient'),
+                settings: s,
+              ),
             MSwitchRow(
               title: 'Liquid glass tab bar',
               summary: 'Turn off for the plain Material bar (always on in Liquid glass)',
@@ -169,8 +187,7 @@ class _SettingsPageState extends State<SettingsPage> {
           rows: <Widget>[
             MSwitchRow(
               title: 'Copy identifier after compiling',
-              summary:
-                  'Puts the identifier on your clipboard when a compile succeeds',
+              summary: 'Puts the identifier on your clipboard when a compile succeeds',
               icon: Icons.content_copy,
               value: s.autoCopyId,
               onChanged: (v) => s.autoCopyId = v,
@@ -204,7 +221,8 @@ class _SettingsPageState extends State<SettingsPage> {
           rows: <Widget>[
             MSwitchRow(
               title: 'Check for updates on launch',
-              summary: 'Looks up the newest GitHub release each time the app starts',
+              summary:
+                  'Looks up the newest GitHub release each time the app starts',
               icon: Icons.update,
               value: s.updateCheck,
               onChanged: (v) => s.updateCheck = v,
@@ -247,6 +265,7 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: 'Hyoshi',
+                applicationIcon: const _AppIcon(size: 64),
                 applicationVersion: kAppVersion,
               ),
             ),
@@ -265,7 +284,7 @@ class _SeedColorRow extends StatelessWidget {
   final AppSettings settings;
 
   Future<void> _custom(BuildContext context) async {
-    final picked = await showDialog<int>(
+    final picked = await showHyoshiDialog<int>(
       context: context,
       builder: (_) => _CustomSeedDialog(initial: settings.seedColor),
     );
@@ -320,9 +339,7 @@ class _SeedColorRow extends StatelessWidget {
             children: <Widget>[
               for (final (argb, label) in _seedPresets)
                 swatch(
-                  color: argb == 0
-                      ? scheme.surfaceContainerHigh
-                      : Color(argb),
+                  color: argb == 0 ? scheme.surfaceContainerHigh : Color(argb),
                   label: label,
                   onTap: () => settings.seedColor = argb,
                   child: settings.seedColor == argb
@@ -360,10 +377,10 @@ class _CustomSeedDialogState extends State<_CustomSeedDialog> {
     text: widget.initial == 0
         ? ''
         : widget.initial
-            .toRadixString(16)
-            .padLeft(8, '0')
-            .substring(2)
-            .toUpperCase(),
+              .toRadixString(16)
+              .padLeft(8, '0')
+              .substring(2)
+              .toUpperCase(),
   );
 
   int? get _parsed {
@@ -382,21 +399,18 @@ class _CustomSeedDialogState extends State<_CustomSeedDialog> {
   @override
   Widget build(BuildContext context) {
     final parsed = _parsed;
-    return AlertDialog(
-      title: const Text('Custom color'),
+    return HyoshiAlert(
+      title: 'Custom color',
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: <Widget>[
-          TextField(
+          HyoshiTextField(
             controller: _text,
             autofocus: true,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Hex (e.g. 546E7A)',
-              border: OutlineInputBorder(),
-            ),
+            label: 'Hex (e.g. 546E7A)',
           ),
           if (parsed != null)
             Container(
@@ -409,16 +423,208 @@ class _CustomSeedDialogState extends State<_CustomSeedDialog> {
             ),
         ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+      actions: <AlertAction>[
+        AlertAction('Cancel', () => Navigator.of(context).pop()),
+        AlertAction(
+          'Use',
+          parsed == null ? null : () => Navigator.of(context).pop(parsed),
+          primary: true,
         ),
-        TextButton(
-          onPressed: parsed == null
+      ],
+    );
+  }
+}
+
+/// The launcher icon, shared with the Compose app.
+class _AppIcon extends StatelessWidget {
+  const _AppIcon({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/icon/app_icon.png',
+    width: size,
+    height: size,
+    filterQuality: FilterQuality.medium,
+  );
+}
+
+const List<String> _gradientPresets = <String>[
+  '7F7FD5,86A8E7,91EAE4',
+  'FF9A8B,FF6A88,FF99AC',
+  '437055,3E6E74',
+  'F6D365,FDA085',
+  '0F2027,203A43,2C5364',
+  '8E2DE2,4A00E0',
+];
+
+/// Gradient presets, a custom colour list, direction and strength.
+class _GradientRow extends StatefulWidget {
+  const _GradientRow({super.key, required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  State<_GradientRow> createState() => _GradientRowState();
+}
+
+class _GradientRowState extends State<_GradientRow> {
+  /// The slider position during a drag. Saved on release, because saving
+  /// rebuilds the whole app.
+  double? _dragging;
+
+  AppSettings get s => widget.settings;
+
+  Future<void> _custom() async {
+    final picked = await showHyoshiDialog<String>(
+      context: context,
+      builder: (_) => _GradientDialog(initial: s.bgColors),
+    );
+    if (picked != null) s.bgColors = picked;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tick = HapticsScope.of(context);
+    Widget swatch({
+      required String label,
+      required VoidCallback onTap,
+      required Widget? child,
+      List<Color>? colors,
+    }) {
+      return Tooltip(
+        message: label,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () {
+            tick();
+            onTap();
+          },
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colors == null ? scheme.surfaceContainerHigh : null,
+              gradient: colors == null
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: colors,
+                    ),
+            ),
+            child: child,
+          ),
+        ),
+      );
+    }
+
+    final strength = _dragging ?? s.bgStrength.clamp(30, 100).toDouble();
+    return MPad(
+      children: <Widget>[
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 12,
+            children: <Widget>[
+              for (var i = 0; i < _gradientPresets.length; i++)
+                swatch(
+                  label: 'Gradient ${i + 1}',
+                  colors: AppSettings.parseColors(_gradientPresets[i]),
+                  onTap: () => s.bgColors = _gradientPresets[i],
+                  child: s.bgColors == _gradientPresets[i]
+                      ? const Icon(Icons.check, color: Colors.white)
+                      : null,
+                ),
+              swatch(
+                label: 'Custom gradient',
+                onTap: _custom,
+                child: Icon(Icons.add, color: scheme.onSurface),
+              ),
+            ],
+          ),
+        ),
+        const MHint('Direction'),
+        MSegmented(
+          options: const <String>['↓', '↘', '→', '↗'],
+          selected: s.bgDirection.clamp(0, 3),
+          onSelect: (i) => s.bgDirection = i,
+        ),
+        MHint('Strength ${strength.round()}%'),
+        Slider(
+          min: 30,
+          max: 100,
+          divisions: 14,
+          value: strength,
+          onChanged: (v) => setState(() => _dragging = v),
+          onChangeEnd: (v) {
+            s.bgStrength = v.round();
+            setState(() => _dragging = null);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _GradientDialog extends StatefulWidget {
+  const _GradientDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_GradientDialog> createState() => _GradientDialogState();
+}
+
+class _GradientDialogState extends State<_GradientDialog> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppSettings.parseColors(_text.text);
+    return HyoshiAlert(
+      title: 'Custom gradient',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: <Widget>[
+          HyoshiTextField(
+            controller: _text,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            label: '2 to 4 hex colors',
+            helper: 'Example: 1A2980, 26D0CE',
+          ),
+          if (colors != null)
+            Container(
+              height: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(colors: colors),
+              ),
+            ),
+        ],
+      ),
+      actions: <AlertAction>[
+        AlertAction('Cancel', () => Navigator.of(context).pop()),
+        AlertAction(
+          'Use',
+          colors == null
               ? null
-              : () => Navigator.of(context).pop(parsed),
-          child: const Text('Use'),
+              : () => Navigator.of(context).pop(_text.text.trim()),
+          primary: true,
         ),
       ],
     );

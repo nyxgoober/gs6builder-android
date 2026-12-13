@@ -12,6 +12,7 @@ import '../pages/settings_page.dart';
 import '../widgets/m_kit.dart';
 import 'app_controller.dart';
 import 'app_settings.dart';
+import 'popups.dart';
 import 'sheets.dart';
 
 /// Height of the Build zip / Compile row that floats above the tab bar.
@@ -92,19 +93,17 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     required String body,
     required String confirmText,
   }) async {
-    final result = await showDialog<bool>(
+    final result = await showHyoshiDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: SingleChildScrollView(child: Text(body)),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(confirmText),
+      builder: (dialogContext) => HyoshiAlert(
+        title: title,
+        content: Text(body),
+        actions: <AlertAction>[
+          AlertAction('Cancel', () => Navigator.of(dialogContext).pop(false)),
+          AlertAction(
+            confirmText,
+            () => Navigator.of(dialogContext).pop(true),
+            primary: true,
           ),
         ],
       ),
@@ -114,15 +113,16 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
 
   @override
   Future<void> info({String? title, required String body}) {
-    return showDialog<void>(
+    return showHyoshiDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: title == null ? null : Text(title),
-        content: SingleChildScrollView(child: Text(body)),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
+      builder: (dialogContext) => HyoshiAlert(
+        title: title,
+        content: Text(body),
+        actions: <AlertAction>[
+          AlertAction(
+            'OK',
+            () => Navigator.of(dialogContext).pop(),
+            primary: true,
           ),
         ],
       ),
@@ -131,10 +131,8 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
 
   @override
   Future<bool?> compileSheet() {
-    return showModalBottomSheet<bool>(
+    return showHyoshiSheet<bool>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => const CompileSheet(),
     );
   }
@@ -179,11 +177,9 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     if (_importOpen) return;
     c.tick();
     setState(() => _importOpen = true);
-    await showModalBottomSheet<void>(
+    await showHyoshiSheet<void>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => ImportSheet(controller: c),
     );
     if (mounted) setState(() => _importOpen = false);
@@ -242,7 +238,21 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     final barIndex = _importOpen ? 0 : _page + 1;
     final inset = MediaQuery.paddingOf(context).bottom;
 
-    final Widget scaffold;
+    final hasBackground = s.liquid || s.bgGradient;
+    final Widget? background = hasBackground
+        ? HyoshiBackground(
+            gradient: s.bgGradient ? AppSettings.parseColors(s.bgColors) : null,
+            begin: switch (s.bgDirection) {
+              0 => Alignment.topCenter,
+              2 => Alignment.centerLeft,
+              3 => Alignment.bottomLeft,
+              _ => Alignment.topLeft,
+            },
+            strength: s.bgStrength.clamp(30, 100) / 100,
+          )
+        : null;
+
+    Widget scaffold;
     double toastBottom;
     if (s.glassBar || s.liquid) {
       final tabBar = GlassTabBar.bottom(
@@ -265,35 +275,37 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
       toastBottom = barHeight + inset + kActionRowHeight + 24;
       scaffold = GlassScaffold(
         backgroundColor: scheme.surface,
+        // Given to the scaffold, not the body, so the glass can sample it.
+        background: background,
         bottomBar: keyboardUp ? null : tabBar,
         bodyOverlays: keyboardUp
             ? null
             : <Widget>[
                 // One continuous fade from the content down behind the tab
                 // bar, so there is no hard edge in the gap above it.
-                if (!s.liquid)
+                if (!hasBackground)
                   Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: barHeight + inset + kActionRowHeight + 16,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: <Color>[
-                            scheme.surface.withValues(alpha: 0),
-                            scheme.surface.withValues(alpha: 0.92),
-                            scheme.surface.withValues(alpha: 0.92),
-                          ],
-                          stops: const <double>[0, 0.3, 1],
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: barHeight + inset + kActionRowHeight + 16,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: <Color>[
+                              scheme.surface.withValues(alpha: 0),
+                              scheme.surface.withValues(alpha: 0.92),
+                              scheme.surface.withValues(alpha: 0.92),
+                            ],
+                            stops: const <double>[0, 0.3, 1],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -301,18 +313,19 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
                   child: _ActionRow(controller: c, solid: false),
                 ),
               ],
-        body: s.liquid
-            ? HyoshiAmbient(child: _pages(bottomPad))
-            : _pages(bottomPad),
+        body: _pages(bottomPad),
       );
     } else {
       toastBottom = kActionRowHeight + 96;
       scaffold = Scaffold(
-        backgroundColor: scheme.surface,
+        backgroundColor: background == null
+            ? scheme.surface
+            : Colors.transparent,
         body: Column(
           children: <Widget>[
             Expanded(child: _pages(16)),
-            if (!keyboardUp) _ActionRow(controller: c, solid: true),
+            if (!keyboardUp)
+              _ActionRow(controller: c, solid: background == null),
           ],
         ),
         bottomNavigationBar: keyboardUp
@@ -329,6 +342,12 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
                 ],
               ),
       );
+      if (background != null) {
+        scaffold = Stack(
+          fit: StackFit.expand,
+          children: <Widget>[background, scaffold],
+        );
+      }
     }
 
     final iconBrightness = dark ? Brightness.light : Brightness.dark;
@@ -466,12 +485,7 @@ class _BusyOverlay extends StatelessWidget {
         Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Material(
-              color: theme.colorScheme.surfaceContainerHigh,
-              elevation: 6,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
-              ),
+            child: _BusyCard(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: ConstrainedBox(
@@ -497,6 +511,25 @@ class _BusyOverlay extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _BusyCard extends StatelessWidget {
+  const _BusyCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (HyoshiGlassMode.of(context)) {
+      return HyoshiGlassPanel(radius: 32, child: child);
+    }
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: child,
     );
   }
 }

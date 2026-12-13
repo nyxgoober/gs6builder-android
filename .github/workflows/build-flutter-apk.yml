@@ -49,6 +49,9 @@ jobs:
         working-directory: flutter
         run: flutter create --platforms=android --project-name hyoshi .
 
+      - name: Apply the app icon
+        run: sh flutter/tool/apply_android_icon.sh
+
       - name: Show SDK version
         run: flutter --version
 

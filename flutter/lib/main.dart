@@ -19,10 +19,11 @@ Future<void> main() async {
     final lgpl = await rootBundle.loadString('third_party/mornye/LICENSE');
     final gpl = await rootBundle.loadString('third_party/mornye/COPYING');
     yield LicenseEntryWithLineBreaks(
-      <String>['Mornye (glass press and liquid backdrop)'],
+      <String>['Mornye (liquid glass components)'],
       'Copyright 2026 zarzet\n'
       'https://github.com/mornyeapp/mornye\n\n'
-      'Portions: lib/glass/glass_press.dart, lib/glass/liquid_backdrop.dart\n\n'
+      'Portions: lib/glass/glass_press.dart, liquid_backdrop.dart, '
+      'glass_menu.dart, glass_dialog.dart\n\n'
       '$lgpl\n\n----------------------------------------\n\n$gpl',
     );
   });

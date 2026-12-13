@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../glass/glass.dart';
 import '../widgets/m_kit.dart';
 import 'app_controller.dart';
 
@@ -37,10 +38,7 @@ class _ImportSheetState extends State<ImportSheet> {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            Material(
-              color: theme.colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(20),
-              clipBehavior: Clip.antiAlias,
+            _SheetCard(
               child: MDropdownRow(
                 title: 'Source',
                 options: kImportKinds,
@@ -62,8 +60,8 @@ class _ImportSheetState extends State<ImportSheet> {
               primary: true,
               onPressed: canImport
                   ? () => c.requestImport(
-                        closeSheet: () => Navigator.of(context).pop(),
-                      )
+                      closeSheet: () => Navigator.of(context).pop(),
+                    )
                   : null,
               child: Text(isZip ? 'Choose .zip…' : 'Import'),
             ),
@@ -102,10 +100,7 @@ class _CompileSheetState extends State<CompileSheet> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          Material(
-            color: theme.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
-            clipBehavior: Clip.antiAlias,
+          _SheetCard(
             child: MSwitchRow(
               title: 'Also build project ZIP',
               value: _alsoZip,
@@ -119,6 +114,25 @@ class _CompileSheetState extends State<CompileSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SheetCard extends StatelessWidget {
+  const _SheetCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: HyoshiGlassMode.of(context)
+          ? scheme.onSurface.withValues(alpha: 0.08)
+          : scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: child,
     );
   }
 }

@@ -9,6 +9,8 @@ Hyoshi is distributed under the **GNU Affero General Public License v3**
 |---|---|---|---|
 | `lib/glass/glass_press.dart` | `lib/widgets/mornye_glass_press.dart` | LGPL-3.0-only | Renamed `HyoshiGlassPress`; `MornyeMotion.glassPressSpring` replaced by a local spring (300 ms, 0.25 bounce); reduce-motion check uses `MediaQuery.disableAnimationsOf` only. |
 | `lib/glass/liquid_backdrop.dart` | `lib/widgets/mornye_liquid_backdrop.dart` | LGPL-3.0-only | Renamed `HyoshiLiquidBackdrop`; removed `GlassWindowSpace`, held-lens/pinch options and Mornye theme lookups; quality is a parameter. |
+| `lib/glass/glass_menu.dart` | `lib/widgets/mornye_context_menu.dart` | LGPL-3.0-only | Cut down to the pouring glass menu; local springs; own panel and rows. |
+| `lib/glass/glass_dialog.dart` | `lib/widgets/app_alert_dialog.dart` | LGPL-3.0-only | Only the phone glass alert and its scale-only route; uses Hyoshi's buttons. |
 
 Source: <https://github.com/mornyeapp/mornye>, Copyright 2026 zarzet.
 

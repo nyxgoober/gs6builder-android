@@ -33,6 +33,7 @@ class HyoshiApp extends StatelessWidget {
             },
             builder: (context, child) => HyoshiGlassMode(
               liquid: settings.liquid,
+              backdrop: settings.liquid || settings.bgGradient,
               child: HapticsScope(
                 tick: controller.tick,
                 child: Material(type: MaterialType.transparency, child: child!),

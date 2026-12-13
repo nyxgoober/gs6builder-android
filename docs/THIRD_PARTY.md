@@ -32,6 +32,7 @@ credits (`liquid_glass_renderer`, `motor`, and the progressive-blur shader).
 ## Mornye
 
 The Mornye project (https://github.com/mornyeapp/Mornye) was **read as a
-reference only** for techniques such as quantized blur budgets and
-collapse-on-scroll chrome. It is LGPL-3.0-only with incorporated GPLv3 terms,
-copyright 2026 zarzet. No Mornye source code is included in Hyoshi.
+reference only** by the Android app for techniques such as quantized blur
+budgets and collapse-on-scroll chrome. It is LGPL-3.0-only with incorporated
+GPLv3 terms, copyright 2026 zarzet. The Flutter app does include code derived
+from it; see `flutter/docs/THIRD_PARTY.md`.

@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -58,6 +60,37 @@ class AppSettings extends ChangeNotifier {
   /// 0 = default scheme, otherwise the ARGB seed the scheme is generated from.
   int get seedColor => _int('seed_color', 0);
   set seedColor(int value) => _putInt('seed_color', value);
+
+  /// Draw a gradient behind the pages.
+  bool get bgGradient => _bool('bg_gradient', false);
+  set bgGradient(bool value) => _putBool('bg_gradient', value);
+
+  /// Gradient stops as comma-separated RRGGBB values.
+  String get bgColors => _string('bg_colors', '7F7FD5,86A8E7,91EAE4');
+  set bgColors(String value) => _putString('bg_colors', value);
+
+  /// Index into the direction options: down, down-right, right, up-right.
+  int get bgDirection => _int('bg_direction', 1);
+  set bgDirection(int value) => _putInt('bg_direction', value);
+
+  /// Gradient strength in percent, 30..100.
+  int get bgStrength => _int('bg_strength', 70);
+  set bgStrength(int value) => _putInt('bg_strength', value);
+
+  /// Parses 2 to 4 comma- or space-separated hex colours; null if invalid.
+  static List<Color>? parseColors(String text) {
+    final parts = text
+        .split(RegExp(r'[,\s]+'))
+        .where((p) => p.isNotEmpty)
+        .map((p) => p.replaceFirst('#', ''))
+        .toList();
+    if (parts.length < 2 || parts.length > 4) return null;
+    final hex = RegExp(r'^[0-9a-fA-F]{6}$');
+    if (!parts.every(hex.hasMatch)) return null;
+    return <Color>[
+      for (final p in parts) Color(0xFF000000 | int.parse(p, radix: 16)),
+    ];
+  }
 
   bool get haptics => _bool('haptics', true);
   set haptics(bool value) => _putBool('haptics', value);
