@@ -8,9 +8,11 @@ Hyoshi is distributed under the **GNU Affero General Public License v3**
 | Hyoshi file | Derived from | License | Changes |
 |---|---|---|---|
 | `lib/glass/glass_press.dart` | `lib/widgets/mornye_glass_press.dart` | LGPL-3.0-only | Renamed `HyoshiGlassPress`; `MornyeMotion.glassPressSpring` replaced by a local spring (300 ms, 0.25 bounce); reduce-motion check uses `MediaQuery.disableAnimationsOf` only. |
-| `lib/glass/liquid_backdrop.dart` | `lib/widgets/mornye_liquid_backdrop.dart` | LGPL-3.0-only | Renamed `HyoshiLiquidBackdrop`; removed `GlassWindowSpace`, held-lens/pinch options and Mornye theme lookups; quality is a parameter. |
+| `lib/glass/liquid_backdrop.dart` | `lib/widgets/mornye_liquid_backdrop.dart` | LGPL-3.0-only | Renamed `HyoshiLiquidBackdrop`; removed `GlassWindowSpace` and Mornye theme lookups, made quality a parameter; held-lens and pinch options restored for the slider and switch. |
 | `lib/glass/glass_menu.dart` | `lib/widgets/mornye_context_menu.dart` | LGPL-3.0-only | Cut down to the pouring glass menu; local springs; own panel and rows. |
 | `lib/glass/glass_dialog.dart` | `lib/widgets/app_alert_dialog.dart` | LGPL-3.0-only | Only the phone glass alert and its scale-only route; uses Hyoshi's buttons. |
+| `lib/glass/glass_slider.dart` | `lib/widgets/mornye_slider.dart` | LGPL-3.0-only | Renamed `HyoshiGlassSlider`; no Riverpod or Mornye theme, local springs, horizontal only, lens drawn by `HyoshiLiquidBackdrop`. |
+| `lib/glass/glass_switch.dart` | `lib/widgets/app_switch.dart` | LGPL-3.0-only | Renamed `HyoshiGlassSwitch`; only the phone glass switch, no Material expressive/desktop/icon variants, local springs, lens drawn by `HyoshiLiquidBackdrop`. |
 
 Source: <https://github.com/mornyeapp/mornye>, Copyright 2026 zarzet.
 

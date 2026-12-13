@@ -4,9 +4,10 @@
 // (https://github.com/mornyeapp/mornye), Copyright 2026 zarzet, licensed under
 // the GNU Lesser General Public License, version 3 only.
 //
-// Modified for Hyoshi: renamed to HyoshiLiquidBackdrop; the desktop window-scale wrapper
-// (GlassWindowSpace), the held-lens and pinch options and the Mornye theme
-// lookups were removed; the quality is now a parameter.
+// Modified for Hyoshi: renamed to HyoshiLiquidBackdrop; the desktop window-scale
+// wrapper (GlassWindowSpace) and the Mornye theme lookups were removed, and the
+// quality is now a parameter. The held-lens and pinch options were restored
+// (December 2026) for the glass slider and switch.
 //
 // This file stays under the LGPL-3.0. Hyoshi as a whole is distributed under
 // the AGPL-3.0. See docs/THIRD_PARTY.md and third_party/mornye/.
@@ -28,6 +29,11 @@ class HyoshiLiquidBackdrop extends StatelessWidget {
     this.veil = 1,
     this.smoothCorners = true,
     this.outline = true,
+    this.interaction = false,
+    this.progress = 1,
+    this.refractionDepth = 0.30,
+    this.refractiveIndex,
+    this.pinch = 0,
   });
 
   /// The package's material for resting glass, calibrated against iOS 27.
@@ -65,14 +71,34 @@ class HyoshiLiquidBackdrop extends StatelessWidget {
   /// Draws the light and shade along the rim.
   final bool outline;
 
+  /// Renders this surface as a lens held over other glass, as a slider or
+  /// switch thumb does. At [progress] <= 0 the child is returned untouched,
+  /// so a control resting with no finger on it draws no glass at all.
+  final bool interaction;
+  final double progress;
+
+  /// The lens's bend depth, relative to the package's calibrated 0.30.
+  final double refractionDepth;
+
+  /// Overrides the material's refractive index for the lens.
+  final double? refractiveIndex;
+
+  /// How far the lens draws its backdrop in from its ends, 0..1.
+  final double pinch;
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final base = material(Theme.of(context).brightness);
+    if (interaction && progress <= 0) return child;
+    final effect = interaction ? progress.clamp(0.0, 1.0) : 1.0;
+    final base = interaction
+        ? LiquidGlassSettings.ios27Indicator
+        : material(Theme.of(context).brightness);
     final rim = outline ? 1.0 : 0.0;
     final tint = this.tint;
     final settings = base.copyWith(
+      visibility: effect,
       glassColor:
           tint ??
           (veil < 1
@@ -83,19 +109,32 @@ class HyoshiLiquidBackdrop extends StatelessWidget {
       bodyMode: tint == null ? base.bodyMode : GlassBodyMode.clear,
       blur: blurSigma ?? base.blur,
       frost: base.frost * density,
+      thickness: interaction
+          ? base.thickness * refractionDepth / 0.30
+          : null,
+      refractiveIndex: refractiveIndex,
       rimLight: base.rimLight * rim,
       rimShade: base.rimShade * rim,
-      // Cards in a list draw no shadow of their own.
+      // Cards in a list draw no shadow of their own. A lens's shadow is
+      // drawn by the control that lifts it.
       shadow: const <BoxShadow>[],
     );
     final radius = borderRadius.topLeft.x;
-    return AdaptiveGlass(
+    final glass = AdaptiveGlass(
       quality: quality,
       shape: smoothCorners
           ? LiquidRoundedSuperellipse(borderRadius: radius)
           : LiquidRoundedRectangle(borderRadius: radius),
-      settings: settings,
+      settings: pinch > 0 ? settings.copyWithPinch(pinch) : settings,
       child: child,
+    );
+    if (!interaction) return glass;
+    // A held lens must keep refracting even when the system would otherwise
+    // flatten glass; the caller has already weighed accessibility settings.
+    return GlassAccessibilityScope(
+      reduceMotion: MediaQuery.disableAnimationsOf(context),
+      reduceTransparency: false,
+      child: glass,
     );
   }
 }

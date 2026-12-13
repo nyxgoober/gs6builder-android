@@ -707,22 +707,12 @@ class _GlassButton extends StatelessWidget {
   }
 }
 
-/// A translucent fill with a light rim. No blur, so it costs nothing extra
-/// to scroll.
-BoxDecoration _glassDecoration(
-  ThemeData theme, {
+/// A translucent fill with no outline, like a grouped settings card. No blur,
+/// so it costs nothing extra to scroll.
+BoxDecoration _glassDecoration({
   required BorderRadius radius,
   required Color fill,
-}) {
-  final dark = theme.brightness == Brightness.dark;
-  return BoxDecoration(
-    color: fill,
-    borderRadius: radius,
-    border: Border.all(
-      color: Colors.white.withValues(alpha: dark ? 0.14 : 0.55),
-    ),
-  );
-}
+}) => BoxDecoration(color: fill, borderRadius: radius);
 
 /// The panel behind a section in the liquid style.
 class _GlassPanel extends StatelessWidget {
@@ -737,7 +727,6 @@ class _GlassPanel extends StatelessWidget {
     final radius = BorderRadius.circular(28);
     return DecoratedBox(
       decoration: _glassDecoration(
-        theme,
         radius: radius,
         fill: theme.colorScheme.surfaceContainer.withValues(
           alpha: dark ? 0.55 : 0.60,
@@ -775,11 +764,62 @@ class _RowTexts extends StatelessWidget {
   }
 }
 
-Widget _leadingIcon(BuildContext context, IconData? icon) {
+/// Marks the Neutral scheme: settings rows take their icon colour from the
+/// item rather than sharing the theme's primary tint.
+class NeutralItemColors extends ThemeExtension<NeutralItemColors> {
+  const NeutralItemColors();
+
+  static bool active(BuildContext context) =>
+      Theme.of(context).extension<NeutralItemColors>() != null;
+
+  @override
+  NeutralItemColors copyWith() => const NeutralItemColors();
+
+  @override
+  NeutralItemColors lerp(ThemeExtension<NeutralItemColors>? other, double t) =>
+      this;
+}
+
+const Map<String, Color> _neutralItemColors = <String, Color>{
+  'Interface style': Color(0xFFA142F4),
+  'Dynamic color': Color(0xFF4285F4),
+  'Theme color': Color(0xFF26A69A),
+  'AMOLED dark': Color(0xFF5F6368),
+  'Background': Color(0xFF1A73E8),
+  'Font': Color(0xFF7E57C2),
+  'Liquid glass tab bar': Color(0xFF3F51B5),
+  'Haptics': Color(0xFF34A853),
+  'Copy identifier after compiling': Color(0xFF0F9D58),
+  'Output folder': Color(0xFF4285F4),
+  'Reset output folder': Color(0xFF9AA0A6),
+  'New project': Color(0xFFF9AB00),
+  'Check for updates on launch': Color(0xFF34A853),
+  'Update channel': Color(0xFF1A73E8),
+  'Check for updates': Color(0xFF34A853),
+  'Licenses': Color(0xFF5F6368),
+};
+
+const List<Color> _neutralFallbackColors = <Color>[
+  Color(0xFF4285F4),
+  Color(0xFF34A853),
+  Color(0xFFA142F4),
+  Color(0xFF26A69A),
+  Color(0xFFF9AB00),
+];
+
+Color _neutralItemColor(String item) =>
+    _neutralItemColors[item] ??
+    _neutralFallbackColors[item.hashCode.abs() % _neutralFallbackColors.length];
+
+Widget _leadingIcon(BuildContext context, IconData? icon, [String? item]) {
   if (icon == null) return const SizedBox.shrink();
+  final neutral = NeutralItemColors.active(context);
+  final color = neutral && item != null
+      ? _neutralItemColor(item)
+      : Theme.of(context).colorScheme.primary;
   return Padding(
     padding: const EdgeInsets.only(right: 16),
-    child: Icon(icon, size: 22, color: Theme.of(context).colorScheme.primary),
+    child: Icon(icon, size: 22, color: color),
   );
 }
 
@@ -802,25 +842,88 @@ class MSwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tick = HapticsScope.of(context);
+    final liquid = HyoshiGlassMode.of(context);
+    void toggle() {
+      tick();
+      onChanged(!value);
+    }
+
     return InkWell(
-      onTap: () {
-        tick();
-        onChanged(!value);
-      },
+      onTap: toggle,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: <Widget>[
-            _leadingIcon(context, icon),
+            _leadingIcon(context, icon, title),
             Expanded(child: _RowTexts(title, summary)),
             const SizedBox(width: 16),
-            // The whole row is the tap target; the switch only displays state.
-            IgnorePointer(
-              child: Switch(value: value, onChanged: (_) {}),
-            ),
+            liquid
+                ? HyoshiGlassSwitch(
+                    value: value,
+                    onChanged: (v) {
+                      tick();
+                      onChanged(v);
+                    },
+                  )
+                // In the Material style the whole row is the tap target and
+                // the switch only displays state.
+                : IgnorePointer(
+                    child: Switch(value: value, onChanged: (_) {}),
+                  ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A settings slider: the liquid-glass slider with a thumb that lifts into a
+/// lens in the liquid style, the plain Material slider otherwise.
+class MSlider extends StatelessWidget {
+  const MSlider({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.min = 0,
+    this.max = 1,
+    this.divisions,
+    this.label,
+    this.semanticFormatterCallback,
+  });
+
+  final double value;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+  final double min;
+  final double max;
+  final int? divisions;
+  final String? label;
+  final SemanticFormatterCallback? semanticFormatterCallback;
+
+  @override
+  Widget build(BuildContext context) {
+    if (HyoshiGlassMode.of(context)) {
+      return HyoshiGlassSlider(
+        value: value,
+        onChanged: onChanged,
+        onChangeEnd: onChangeEnd,
+        min: min,
+        max: max,
+        divisions: divisions,
+        label: label,
+        semanticFormatterCallback: semanticFormatterCallback,
+      );
+    }
+    return Slider(
+      value: value,
+      onChanged: onChanged,
+      onChangeEnd: onChangeEnd,
+      min: min,
+      max: max,
+      divisions: divisions,
+      label: label,
+      semanticFormatterCallback: semanticFormatterCallback,
     );
   }
 }
@@ -852,7 +955,7 @@ class MArrowRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: <Widget>[
-            _leadingIcon(context, icon),
+            _leadingIcon(context, icon, title),
             Expanded(child: _RowTexts(title, summary)),
             const SizedBox(width: 16),
             Icon(
@@ -895,7 +998,7 @@ class MDropdownRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: <Widget>[
-          _leadingIcon(context, icon),
+          _leadingIcon(context, icon, title),
           Expanded(child: _RowTexts(title, current)),
           const SizedBox(width: 16),
           Icon(Icons.expand_more, size: 20, color: scheme.onSurfaceVariant),
@@ -1002,6 +1105,47 @@ class MSegmented extends StatelessWidget {
             ButtonSegment<int>(
               value: i,
               label: Text(options[i], maxLines: 1, overflow: TextOverflow.fade),
+            ),
+        ],
+        selected: <int>{selected},
+        onSelectionChanged: (picked) {
+          tick();
+          onSelect(picked.first);
+        },
+      ),
+    );
+  }
+}
+
+/// A segmented control whose choices are icons, named by [tooltips] for
+/// accessibility.
+class MIconSegmented extends StatelessWidget {
+  const MIconSegmented({
+    super.key,
+    required this.icons,
+    required this.tooltips,
+    required this.selected,
+    required this.onSelect,
+  }) : assert(icons.length == tooltips.length);
+
+  final List<IconData> icons;
+  final List<String> tooltips;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final tick = HapticsScope.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<int>(
+        showSelectedIcon: false,
+        segments: <ButtonSegment<int>>[
+          for (var i = 0; i < icons.length; i++)
+            ButtonSegment<int>(
+              value: i,
+              icon: Icon(icons[i], size: 20),
+              tooltip: tooltips[i],
             ),
         ],
         selected: <int>{selected},

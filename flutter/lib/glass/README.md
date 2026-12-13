@@ -17,7 +17,9 @@ limited to the glass components.
 | `glass_menu.dart` | The pouring glass dropdown (from Mornye) | **LGPL-3.0-only** |
 | `glass_dialog.dart` | Glass alert and its no-fade route (from Mornye) | **LGPL-3.0-only** |
 | `glass_press.dart` | Swell, lean and pointer light on press (from Mornye) | **LGPL-3.0-only** |
-| `liquid_backdrop.dart` | One bounded surface of the glass package (from Mornye) | **LGPL-3.0-only** |
+| `liquid_backdrop.dart` | One bounded surface of the glass package, plus held lenses (from Mornye) | **LGPL-3.0-only** |
+| `glass_slider.dart` | The iOS 27 slider with a lens thumb (from Mornye) | **LGPL-3.0-only** |
+| `glass_switch.dart` | The iOS 27 switch with a lens thumb (from Mornye) | **LGPL-3.0-only** |
 | `glass.dart` | Barrel export | AGPL-3.0 |
 
 The shader-based liquid glass, scaffold and tab bar come from the MIT-licensed
@@ -28,13 +30,14 @@ product UI.
 
 Settings > Appearance > Interface style switches between Material and Liquid
 glass. In Liquid glass each section is one glass panel (cheap quality, since it
-scrolls), buttons are glass pills with the press response, the tab bar is
-always glass, and a soft colour field sits behind the pages for the glass to
-bend.
+scrolls), buttons are glass pills with the press response, sliders and switches
+lift a thumb into a lens while held, the tab bar is always glass, and a soft
+colour field sits behind the pages for the glass to bend.
 
 ## Licensing
 
-`glass_press.dart`, `liquid_backdrop.dart`, `glass_menu.dart` and
-`glass_dialog.dart` are derived from Mornye
-(LGPL-3.0-only) and keep that license and their notices. Everything else here
-was written for Hyoshi. See `docs/THIRD_PARTY.md` and `third_party/mornye/`.
+`glass_press.dart`, `liquid_backdrop.dart`, `glass_menu.dart`,
+`glass_dialog.dart`, `glass_slider.dart` and `glass_switch.dart` are derived
+from Mornye (LGPL-3.0-only) and keep that license and their notices. Everything
+else here was written for Hyoshi. See `docs/THIRD_PARTY.md` and
+`third_party/mornye/`.

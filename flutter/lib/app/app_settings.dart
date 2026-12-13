@@ -57,9 +57,14 @@ class AppSettings extends ChangeNotifier {
   bool get amoled => _bool('amoled', false);
   set amoled(bool value) => _putBool('amoled', value);
 
-  /// 0 = default scheme, otherwise the ARGB seed the scheme is generated from.
+  /// 0 = default scheme, -1 = Neutral, otherwise the ARGB seed the scheme is
+  /// generated from.
   int get seedColor => _int('seed_color', 0);
   set seedColor(int value) => _putInt('seed_color', value);
+
+  /// Neutral keeps surfaces untinted and gives each colour role its own
+  /// system-like colour instead of deriving them all from one seed.
+  bool get neutral => seedColor == -1;
 
   /// Draw a gradient behind the pages.
   bool get bgGradient => _bool('bg_gradient', false);

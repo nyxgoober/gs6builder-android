@@ -23,7 +23,8 @@ Future<void> main() async {
       'Copyright 2026 zarzet\n'
       'https://github.com/mornyeapp/mornye\n\n'
       'Portions: lib/glass/glass_press.dart, liquid_backdrop.dart, '
-      'glass_menu.dart, glass_dialog.dart\n\n'
+      'glass_menu.dart, glass_dialog.dart, glass_slider.dart, '
+      'glass_switch.dart\n\n'
       '$lgpl\n\n----------------------------------------\n\n$gpl',
     );
   });

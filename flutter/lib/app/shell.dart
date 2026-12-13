@@ -46,6 +46,12 @@ class HyoshiShell extends StatefulWidget {
 
 class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
   final PageController _pager = PageController();
+
+  /// The pager moves between the Material and glass scaffolds when the
+  /// interface style or tab-bar setting changes. Keeping its element (and so
+  /// its scroll position) across that move stops the page — and with it the
+  /// selected tab — snapping back to the first one.
+  final GlobalKey _pagerKey = GlobalKey(debugLabel: 'HyoshiShellPager');
   final List<ScrollController> _scrolls = List<ScrollController>.generate(
     3,
     (_) => ScrollController(),
@@ -197,6 +203,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
 
   Widget _pages(double bottomPad) {
     return PageView(
+      key: _pagerKey,
       controller: _pager,
       onPageChanged: (page) {
         if (_navTarget != null) return;

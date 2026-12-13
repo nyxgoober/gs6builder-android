@@ -11,6 +11,7 @@ import '../widgets/m_kit.dart';
 /// Preset seed colors; the first entry restores the default scheme.
 const List<(int, String)> _seedPresets = <(int, String)>[
   (0, 'Default'),
+  (-1, 'Neutral'),
   (0xFF9C27B0, 'Purple'),
   (0xFFE91E63, 'Pink'),
   (0xFFF44336, 'Red'),
@@ -99,6 +100,14 @@ class _SettingsPageState extends State<SettingsPage> {
         MSection(
           title: 'Appearance',
           rows: <Widget>[
+            MDropdownRow(
+              key: const ValueKey<String>('interface-style'),
+              title: 'Interface style',
+              icon: Icons.blur_on,
+              options: const <String>['Material', 'Liquid glass'],
+              selected: s.uiMode,
+              onSelect: (i) => s.uiMode = i,
+            ),
             MPad(
               children: <Widget>[
                 Row(
@@ -141,38 +150,34 @@ class _SettingsPageState extends State<SettingsPage> {
               onChanged: (v) => s.amoled = v,
             ),
             MDropdownRow(
-              title: 'Font',
-              icon: Icons.text_fields,
-              options: const <String>['Intern', 'Inter', 'System'],
-              selected: s.fontChoice,
-              onSelect: (i) => s.fontChoice = i,
-            ),
-            MDropdownRow(
-              title: 'Interface style',
-              icon: Icons.blur_on,
-              options: const <String>['Material', 'Liquid glass'],
-              selected: s.uiMode,
-              onSelect: (i) => s.uiMode = i,
-            ),
-            MDropdownRow(
+              key: const ValueKey<String>('background'),
               title: 'Background',
               icon: Icons.gradient,
               options: const <String>['Default', 'Gradient'],
               selected: s.bgGradient ? 1 : 0,
               onSelect: (i) => s.bgGradient = i == 1,
             ),
+            MDropdownRow(
+              title: 'Font',
+              icon: Icons.text_fields,
+              options: const <String>['Intern', 'Inter', 'System'],
+              selected: s.fontChoice,
+              onSelect: (i) => s.fontChoice = i,
+            ),
             if (s.bgGradient)
               _GradientRow(
                 key: const ValueKey<String>('gradient'),
                 settings: s,
               ),
-            MSwitchRow(
-              title: 'Liquid glass tab bar',
-              summary: 'Turn off for the plain Material bar (always on in Liquid glass)',
-              icon: Icons.grid_view,
-              value: s.glassBar,
-              onChanged: (v) => s.glassBar = v,
-            ),
+            if (!s.liquid)
+              MSwitchRow(
+                key: const ValueKey<String>('glass-bar'),
+                title: 'Liquid glass tab bar',
+                summary: 'Turn off for the plain Material bar',
+                icon: Icons.grid_view,
+                value: s.glassBar,
+                onChanged: (v) => s.glassBar = v,
+              ),
             MSwitchRow(
               title: 'Haptics',
               summary: 'Vibrate on taps, switches and tab changes',
@@ -339,13 +344,17 @@ class _SeedColorRow extends StatelessWidget {
             children: <Widget>[
               for (final (argb, label) in _seedPresets)
                 swatch(
-                  color: argb == 0 ? scheme.surfaceContainerHigh : Color(argb),
+                  color: argb == -1
+                      ? const Color(0xFF9E9E9E)
+                      : argb == 0
+                      ? scheme.surfaceContainerHigh
+                      : Color(argb),
                   label: label,
                   onTap: () => settings.seedColor = argb,
                   child: settings.seedColor == argb
                       ? Icon(
                           Icons.check,
-                          color: argb == 0 ? scheme.onSurface : Colors.white,
+                          color: argb <= 0 ? scheme.onSurface : Colors.white,
                         )
                       : null,
                 ),
@@ -548,13 +557,19 @@ class _GradientRowState extends State<_GradientRow> {
           ),
         ),
         const MHint('Direction'),
-        MSegmented(
-          options: const <String>['↓', '↘', '→', '↗'],
+        MIconSegmented(
+          icons: const <IconData>[
+            Icons.arrow_downward,
+            Icons.south_east,
+            Icons.arrow_forward,
+            Icons.north_east,
+          ],
+          tooltips: const <String>['Down', 'Down right', 'Right', 'Up right'],
           selected: s.bgDirection.clamp(0, 3),
           onSelect: (i) => s.bgDirection = i,
         ),
         MHint('Strength ${strength.round()}%'),
-        Slider(
+        MSlider(
           min: 30,
           max: 100,
           divisions: 14,
