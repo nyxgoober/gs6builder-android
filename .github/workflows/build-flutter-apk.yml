@@ -85,7 +85,7 @@ jobs:
 
       - name: Generate platform files
         working-directory: flutter
-        run: flutter create --platforms=${{ matrix.platform }} --project-name hyoshi .
+        run: flutter create --platforms=${{ matrix.platform }} --org us.crafties --project-name hyoshi .
 
       - name: Apply the app icon
         if: matrix.platform == 'android'

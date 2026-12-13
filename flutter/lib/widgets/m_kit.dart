@@ -35,12 +35,31 @@ class MPage extends StatelessWidget {
     required this.scroll,
     required this.bottomPad,
     required this.children,
-  });
+    this.onBack,
+  }) : sliver = null;
+
+  /// A page whose content is one lazy sliver, for lists too long to build all
+  /// at once. Use this instead of [children] for pages with many rows.
+  const MPage.sliver({
+    super.key,
+    required this.title,
+    required this.scroll,
+    required this.bottomPad,
+    required this.sliver,
+    this.onBack,
+  }) : children = const <Widget>[];
+
+  /// Set on pushed pages to show a back button above the title.
+  final VoidCallback? onBack;
 
   final String title;
   final ScrollController scroll;
   final double bottomPad;
   final List<Widget> children;
+
+  /// The page's content when it is a single lazy sliver. Takes precedence over
+  /// [children].
+  final Widget? sliver;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +73,7 @@ class MPage extends StatelessWidget {
           delegate: _LargeTitleDelegate(
             title: title,
             topInset: top,
+            onBack: onBack,
             // Over a background the header paints nothing, and the rows are
             // clipped at its lower edge instead.
             background: HyoshiGlassMode.backdropOf(context)
@@ -68,11 +88,13 @@ class MPage extends StatelessWidget {
         _SliverClipUnderHeader(
           sliver: SliverPadding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
-            sliver: SliverList.separated(
-              itemCount: children.length,
-              itemBuilder: (context, index) => children[index],
-              separatorBuilder: (_, _) => const SizedBox(height: 20),
-            ),
+            sliver:
+                sliver ??
+                SliverList.separated(
+                  itemCount: children.length,
+                  itemBuilder: (context, index) => children[index],
+                  separatorBuilder: (_, _) => const SizedBox(height: 20),
+                ),
           ),
         ),
       ],
@@ -129,8 +151,10 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
     required this.background,
     required this.scrolled,
     required this.textColor,
+    this.onBack,
   });
 
+  final VoidCallback? onBack;
   final String title;
   final double topInset;
   final Color background;
@@ -159,12 +183,12 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
     final t = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
     final size = lerpDouble(_expandedSize, _collapsedSize, t)!;
     final line = lerpDouble(_expandedLine, _collapsedLine, t)!;
-    return ColoredBox(
+    final header = ColoredBox(
       color: Color.lerp(background, scrolled, t)!,
       child: Padding(
         padding: EdgeInsets.only(
           top: topInset,
-          left: 16,
+          left: onBack == null ? 16 : lerpDouble(16, 60, t)!,
           right: 16,
           bottom: 18,
         ),
@@ -184,11 +208,27 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
         ),
       ),
     );
+    if (onBack == null) return header;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        header,
+        Positioned(
+          left: 4,
+          top: topInset + 8,
+          child: Material(
+            type: MaterialType.transparency,
+            child: BackButton(onPressed: onBack),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   bool shouldRebuild(_LargeTitleDelegate old) =>
       title != old.title ||
+      onBack != old.onBack ||
       topInset != old.topInset ||
       background != old.background ||
       scrolled != old.scrolled ||
