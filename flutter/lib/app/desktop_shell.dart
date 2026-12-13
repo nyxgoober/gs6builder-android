@@ -89,6 +89,13 @@ class _DesktopShellState extends State<DesktopShell> {
         Expanded(child: content),
       ],
     );
+    // Unlike the mobile layout, nothing above the pages paints a surface, so
+    // without this Scaffold the bare (black) window shows through them.
+    final scheme = Theme.of(context).colorScheme;
+    shell = Scaffold(
+      backgroundColor: background == null ? scheme.surface : Colors.transparent,
+      body: shell,
+    );
     if (background != null) {
       shell = Stack(
         fit: StackFit.expand,
