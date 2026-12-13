@@ -47,10 +47,14 @@ class HyoshiApp extends StatelessWidget {
   }
 
   ThemeData _theme(Brightness brightness, ColorScheme? dynamicScheme) {
+    // Wallpaper colours win over the Neutral scheme. Without this guard the
+    // neutral items and surfaces would stay on after Dynamic color is on.
+    final useNeutral =
+        settings.neutral && !(settings.monet && dynamicScheme != null);
     ColorScheme scheme;
     if (settings.monet && dynamicScheme != null) {
       scheme = dynamicScheme;
-    } else if (settings.neutral) {
+    } else if (useNeutral) {
       scheme = _neutralScheme(brightness);
     } else {
       scheme = ColorScheme.fromSeed(
@@ -76,7 +80,7 @@ class HyoshiApp extends StatelessWidget {
     );
     // Neutral settings rows take their icon colour from the item instead of
     // the primary colour.
-    return settings.neutral
+    return useNeutral
         ? theme.copyWith(
             extensions: const <ThemeExtension<dynamic>>[NeutralItemColors()],
           )

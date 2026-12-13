@@ -7,6 +7,7 @@ import '../app/app_settings.dart';
 import '../app/popups.dart';
 import '../glass/glass.dart';
 import '../widgets/m_kit.dart';
+import 'licenses_page.dart';
 
 /// Preset seed colors; the first entry restores the default scheme.
 const List<(int, String)> _seedPresets = <(int, String)>[
@@ -63,18 +64,21 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (dialogContext) => HyoshiAlert(
         title: 'App info',
-        content: const Column(
-          spacing: 16,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
           children: <Widget>[
-            _AppIcon(size: 96),
-            SelectionArea(
-              child: Text(
-                'Hyoshi $kAppVersion\n\n'
-                'Unofficial fork, AGPL-3.0. Not maintained by YumYummity or '
-                'prodeode.\n\n'
-                'Chart core: GridlessSekai6 builder (Python).\n\n'
-                'github.com/$kRepo',
-              ),
+            const AppIconBadge(size: 64),
+            Text(
+              'Hyoshi $kAppVersion',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              'Unofficial GridlessSekai6 chart builder.\n'
+              'AGPL-3.0 · github.com/$kRepo',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
@@ -121,11 +125,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     Text('Theme', style: Theme.of(context).textTheme.bodyLarge),
                   ],
                 ),
-                MSegmented(
-                  options: const <String>['System', 'Light', 'Dark'],
-                  selected: s.themeMode,
-                  onSelect: (i) => s.themeMode = i,
-                ),
+                HyoshiGlassMode.of(context)
+                    ? MSoftSelector(
+                        labels: const <String>['System', 'Light', 'Dark'],
+                        selected: s.themeMode,
+                        onSelect: (i) => s.themeMode = i,
+                      )
+                    : MSegmented(
+                        options: const <String>['System', 'Light', 'Dark'],
+                        selected: s.themeMode,
+                        onSelect: (i) => s.themeMode = i,
+                      ),
               ],
             ),
             if (_dynamicSupported)
@@ -135,7 +145,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 summary: 'Use colors from your wallpaper',
                 icon: Icons.wallpaper,
                 value: s.monet,
-                onChanged: (v) => s.monet = v,
+                onChanged: (v) {
+                  s.monet = v;
+                  // Wallpaper colours replace the scheme, so Neutral must not
+                  // linger and take over again when Dynamic color is off.
+                  if (v && s.neutral) s.seedColor = 0;
+                },
               ),
             if (!(_dynamicSupported && s.monet))
               _SeedColorRow(
@@ -267,11 +282,10 @@ class _SettingsPageState extends State<SettingsPage> {
               title: 'Open-source licenses',
               summary: 'Libraries, fonts and bundled code this app uses',
               icon: Icons.description_outlined,
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: 'Hyoshi',
-                applicationIcon: const _AppIcon(size: 64),
-                applicationVersion: kAppVersion,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LicensesPage(),
+                ),
               ),
             ),
           ],
@@ -444,21 +458,6 @@ class _CustomSeedDialogState extends State<_CustomSeedDialog> {
   }
 }
 
-/// The launcher icon, shared with the Compose app.
-class _AppIcon extends StatelessWidget {
-  const _AppIcon({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Image.asset(
-    'assets/icon/app_icon.png',
-    width: size,
-    height: size,
-    filterQuality: FilterQuality.medium,
-  );
-}
-
 const List<String> _gradientPresets = <String>[
   '7F7FD5,86A8E7,91EAE4',
   'FF9A8B,FF6A88,FF99AC',
@@ -557,17 +556,34 @@ class _GradientRowState extends State<_GradientRow> {
           ),
         ),
         const MHint('Direction'),
-        MIconSegmented(
-          icons: const <IconData>[
-            Icons.arrow_downward,
-            Icons.south_east,
-            Icons.arrow_forward,
-            Icons.north_east,
-          ],
-          tooltips: const <String>['Down', 'Down right', 'Right', 'Up right'],
-          selected: s.bgDirection.clamp(0, 3),
-          onSelect: (i) => s.bgDirection = i,
-        ),
+        HyoshiGlassMode.of(context)
+            ? MSoftSelector(
+                labels: const <String>['Down', 'Down right', 'Right', 'Up right'],
+                icons: const <IconData>[
+                  Icons.arrow_downward,
+                  Icons.south_east,
+                  Icons.arrow_forward,
+                  Icons.north_east,
+                ],
+                selected: s.bgDirection.clamp(0, 3),
+                onSelect: (i) => s.bgDirection = i,
+              )
+            : MIconSegmented(
+                icons: const <IconData>[
+                  Icons.arrow_downward,
+                  Icons.south_east,
+                  Icons.arrow_forward,
+                  Icons.north_east,
+                ],
+                tooltips: const <String>[
+                  'Down',
+                  'Down right',
+                  'Right',
+                  'Up right',
+                ],
+                selected: s.bgDirection.clamp(0, 3),
+                onSelect: (i) => s.bgDirection = i,
+              ),
         MHint('Strength ${strength.round()}%'),
         MSlider(
           min: 30,

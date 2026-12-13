@@ -780,31 +780,44 @@ class NeutralItemColors extends ThemeExtension<NeutralItemColors> {
       this;
 }
 
+/// One distinct hue per settings item, so the icons don't keep repeating the
+/// same few colours.
 const Map<String, Color> _neutralItemColors = <String, Color>{
-  'Interface style': Color(0xFFA142F4),
-  'Dynamic color': Color(0xFF4285F4),
-  'Theme color': Color(0xFF26A69A),
-  'AMOLED dark': Color(0xFF5F6368),
-  'Background': Color(0xFF1A73E8),
-  'Font': Color(0xFF7E57C2),
-  'Liquid glass tab bar': Color(0xFF3F51B5),
-  'Haptics': Color(0xFF34A853),
-  'Copy identifier after compiling': Color(0xFF0F9D58),
-  'Output folder': Color(0xFF4285F4),
-  'Reset output folder': Color(0xFF9AA0A6),
-  'New project': Color(0xFFF9AB00),
-  'Check for updates on launch': Color(0xFF34A853),
-  'Update channel': Color(0xFF1A73E8),
-  'Check for updates': Color(0xFF34A853),
-  'Licenses': Color(0xFF5F6368),
+  'Interface style': Color(0xFF8E24AA),
+  'Dynamic color': Color(0xFF1E88E5),
+  'Theme color': Color(0xFF00897B),
+  'AMOLED dark': Color(0xFF546E7A),
+  'Background': Color(0xFF3949AB),
+  'Font': Color(0xFF5E35B1),
+  'Liquid glass tab bar': Color(0xFF039BE5),
+  'Haptics': Color(0xFF43A047),
+  'Copy identifier after compiling': Color(0xFF7CB342),
+  'Output folder': Color(0xFFF9A825),
+  'Reset output folder': Color(0xFF6D4C41),
+  'New project': Color(0xFFF4511E),
+  'Check for updates on launch': Color(0xFF00ACC1),
+  'Update channel': Color(0xFFD81B60),
+  'Check for updates': Color(0xFFE53935),
+  'Licenses': Color(0xFF757575),
 };
 
 const List<Color> _neutralFallbackColors = <Color>[
-  Color(0xFF4285F4),
-  Color(0xFF34A853),
-  Color(0xFFA142F4),
-  Color(0xFF26A69A),
-  Color(0xFFF9AB00),
+  Color(0xFF8E24AA),
+  Color(0xFF1E88E5),
+  Color(0xFF00897B),
+  Color(0xFF546E7A),
+  Color(0xFF3949AB),
+  Color(0xFF5E35B1),
+  Color(0xFF039BE5),
+  Color(0xFF43A047),
+  Color(0xFF7CB342),
+  Color(0xFFF9A825),
+  Color(0xFF6D4C41),
+  Color(0xFFF4511E),
+  Color(0xFF00ACC1),
+  Color(0xFFD81B60),
+  Color(0xFFE53935),
+  Color(0xFF757575),
 ];
 
 Color _neutralItemColor(String item) =>
@@ -1081,6 +1094,7 @@ class MChoice extends StatelessWidget {
   }
 }
 
+/// The Material-style segmented control, used outside liquid glass.
 class MSegmented extends StatelessWidget {
   const MSegmented({
     super.key,
@@ -1117,8 +1131,7 @@ class MSegmented extends StatelessWidget {
   }
 }
 
-/// A segmented control whose choices are icons, named by [tooltips] for
-/// accessibility.
+/// An icon-only segmented control, used outside liquid glass.
 class MIconSegmented extends StatelessWidget {
   const MIconSegmented({
     super.key,
@@ -1154,6 +1167,82 @@ class MIconSegmented extends StatelessWidget {
           onSelect(picked.first);
         },
       ),
+    );
+  }
+}
+
+/// The liquid-glass selector: only the selected choice is filled, like the
+/// settings selectors in the screenshot. [icons] replaces the labels with
+/// icons and uses the labels as tooltips.
+class MSoftSelector extends StatelessWidget {
+  const MSoftSelector({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+    this.icons,
+  }) : assert(icons == null || icons.length == labels.length);
+
+  final List<String> labels;
+  final List<IconData>? icons;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final tick = HapticsScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(18);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: <Widget>[
+        for (var i = 0; i < labels.length; i++)
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: i == 0 ? 0 : 6),
+            child: Material(
+              color: selected == i
+                  ? scheme.onSurface.withValues(alpha: 0.12)
+                  : Colors.transparent,
+              borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: () {
+                  if (i == selected) return;
+                  tick();
+                  onSelect(i);
+                },
+                child: Tooltip(
+                  message: labels[i],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
+                    ),
+                    child: icons == null
+                        ? Text(
+                            labels[i],
+                            style: TextStyle(
+                              color: selected == i
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant,
+                              fontWeight: selected == i
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          )
+                        : Icon(
+                            icons![i],
+                            size: 20,
+                            color: selected == i
+                                ? scheme.onSurface
+                                : scheme.onSurfaceVariant,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
