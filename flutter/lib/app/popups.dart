@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../glass/glass.dart';
 import '../widgets/m_kit.dart';
+import 'shell_parts.dart';
 
 /// One button of a [HyoshiAlert].
 class AlertAction {
@@ -55,15 +56,25 @@ class HyoshiAlert extends StatelessWidget {
   }
 }
 
-/// A modal bottom sheet. In the liquid style it is a floating pane of frosted
-/// glass: a plain blur rather than a lens, whose cost grows with every pixel
-/// of a surface this large.
+/// A popup for content with its own heading. Wide windows get a centred
+/// dialog, as Mornye does on computers; narrow ones get a modal bottom sheet.
+/// The layout follows the window size only, never the backend.
+///
+/// In the liquid style the sheet is a floating pane of frosted glass: a plain
+/// blur rather than a lens, whose cost grows with every pixel of a surface
+/// this large.
 Future<T?> showHyoshiSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool isScrollControlled = false,
 }) {
   final liquid = HyoshiGlassMode.of(context);
+  if (MediaQuery.sizeOf(context).width >= kDesktopUiBreakpoint) {
+    return showHyoshiDialog<T>(
+      context: context,
+      builder: (_) => _PopupCard(child: Builder(builder: builder)),
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
@@ -112,4 +123,37 @@ Future<T?> showHyoshiSheet<T>({
             ),
           ),
   );
+}
+
+/// The surface of the wide-window form of [showHyoshiSheet].
+class _PopupCard extends StatelessWidget {
+  const _PopupCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final liquid = HyoshiGlassMode.of(context);
+    // Stands in for the space the sheet's drag handle takes.
+    final content = Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: child,
+    );
+    return Dialog(
+      insetPadding: const EdgeInsets.all(24),
+      backgroundColor: liquid ? Colors.transparent : null,
+      surfaceTintColor: Colors.transparent,
+      elevation: liquid ? 0 : null,
+      clipBehavior: liquid ? Clip.none : Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SizedBox(
+          width: double.infinity,
+          child: liquid
+              ? HyoshiGlassPanel(radius: 32, child: content)
+              : content,
+        ),
+      ),
+    );
+  }
 }
