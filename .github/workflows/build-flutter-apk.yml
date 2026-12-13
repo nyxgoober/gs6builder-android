@@ -62,6 +62,12 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libstdc++-12-dev
 
+      # flutter-action unpacks the Windows SDK with unzip, which newer
+      # windows-latest images no longer ship (subosito/flutter-action#408).
+      - name: Ensure unzip exists
+        if: matrix.platform == 'windows'
+        run: command -v unzip || choco install unzip -y --no-progress
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

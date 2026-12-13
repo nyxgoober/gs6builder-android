@@ -39,6 +39,8 @@ class MobileShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // A local, so the null check below can promote it (a field cannot be).
+    final background = this.background;
     Widget scaffold;
     double toastBottom;
     if (glassBar) {
