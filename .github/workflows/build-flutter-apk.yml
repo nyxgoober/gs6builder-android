@@ -1,8 +1,8 @@
-name: Build Flutter APK (dev)
+name: Build Flutter App
 
-# Development artifact only: builds the Flutter app in release mode with the
-# platform's default debug signing (no keystore secrets, no GitHub Release,
-# no attestation) and uploads the APK to this workflow run.
+# Development artifacts only: builds the Flutter app in release mode for
+# Android (default debug signing), Windows and Linux (both unsigned), and
+# uploads each to this workflow run. No keystore secrets, no GitHub Release, no attestation.
 
 on:
   workflow_dispatch:
@@ -11,16 +11,38 @@ on:
       - v4
 
 jobs:
-  apk:
-    runs-on: ubuntu-latest
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
+
+    strategy:
+      # One platform failing should not cancel the other.
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+            build: flutter build apk --release --target-platform android-arm64
+          - platform: windows
+            os: windows-latest
+            build: flutter build windows --release
+          - platform: linux
+            os: ubuntu-latest
+            build: flutter build linux --release
+
+    defaults:
+      run:
+        # Git Bash on Windows, so both platforms share the same scripts.
+        shell: bash
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Set up Java 17
+        if: matrix.platform == 'android'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -29,7 +51,16 @@ jobs:
       # Caches Gradle downloads so most builds don't hit Maven Central, which
       # rate-limits (HTTP 429) GitHub's shared runner IPs.
       - name: Set up Gradle cache
+        if: matrix.platform == 'android'
         uses: gradle/actions/setup-gradle@v4
+
+      # The GTK toolchain Flutter needs to compile a Linux desktop app.
+      - name: Install Linux build tools
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -41,15 +72,17 @@ jobs:
       # android-actions/setup-android: its `sdkmanager tools` install fails
       # because the legacy `tools` package no longer exists.
       - name: Install Android platform
+        if: matrix.platform == 'android'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-37" "build-tools;35.0.0" > /dev/null || true
 
-      - name: Generate Android platform files
+      - name: Generate platform files
         working-directory: flutter
-        run: flutter create --platforms=android --project-name hyoshi .
+        run: flutter create --platforms=${{ matrix.platform }} --project-name hyoshi .
 
       - name: Apply the app icon
+        if: matrix.platform == 'android'
         run: sh flutter/tool/apply_android_icon.sh
 
       - name: Show SDK version
@@ -59,20 +92,20 @@ jobs:
         working-directory: flutter
         run: flutter pub get
 
-      - name: Build release APK (arm64)
+      - name: Build release (${{ matrix.platform }})
         working-directory: flutter
         # Retry: a 429 from Maven Central is temporary, and Flutter's own
         # single retry is too quick to outlast it.
         run: |
           for i in 1 2 3; do
-            flutter build apk --release --target-platform android-arm64 && exit 0
+            ${{ matrix.build }} && exit 0
             echo "Build failed (attempt $i), retrying in 60s"
             sleep 60
           done
           exit 1
 
       - name: Stage APK with checksum
-        id: apk
+        if: matrix.platform == 'android'
         run: |
           APK=$(find flutter/build/app/outputs/flutter-apk -name "*.apk" | head -n1)
           if [ -z "$APK" ]; then
@@ -85,9 +118,37 @@ jobs:
           (cd artifacts && sha256sum "${NAME}.apk" > SHA256SUMS)
           cat artifacts/SHA256SUMS
 
-      - name: Upload Flutter dev APK
+      # The exe needs the DLLs and data/ folder next to it, so ship the whole
+      # Release directory.
+      - name: Stage Windows build
+        if: matrix.platform == 'windows'
+        run: |
+          OUT=flutter/build/windows/x64/runner/Release
+          if [ ! -f "$OUT/hyoshi.exe" ]; then
+            echo "::error::hyoshi.exe not found under $OUT"
+            exit 1
+          fi
+          mkdir -p artifacts
+          cp -r "$OUT/." artifacts/
+
+      # A tarball, because upload-artifact drops the executable bit.
+      - name: Stage Linux build
+        if: matrix.platform == 'linux'
+        run: |
+          OUT=flutter/build/linux/x64/release/bundle
+          if [ ! -f "$OUT/hyoshi" ]; then
+            echo "::error::hyoshi binary not found under $OUT"
+            exit 1
+          fi
+          NAME="hyoshi-flutter-linux-x64-${{ github.run_number }}.tar.gz"
+          mkdir -p artifacts
+          tar -czf "artifacts/${NAME}" -C "$OUT" .
+          (cd artifacts && sha256sum "${NAME}" > SHA256SUMS)
+          cat artifacts/SHA256SUMS
+
+      - name: Upload build
         uses: actions/upload-artifact@v7
         with:
-          name: hyoshi-flutter-apk-${{ github.run_number }}
+          name: hyoshi-flutter-${{ matrix.platform }}-${{ github.run_number }}
           path: artifacts/
           if-no-files-found: error
