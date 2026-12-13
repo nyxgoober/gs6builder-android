@@ -123,19 +123,22 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(width: 16),
                     Text('Theme', style: Theme.of(context).textTheme.bodyLarge),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: HyoshiGlassMode.of(context)
+                          ? MSoftSelector(
+                              labels: const <String>['System', 'Light', 'Dark'],
+                              selected: s.themeMode,
+                              onSelect: (i) => s.themeMode = i,
+                            )
+                          : MSegmented(
+                              options: const <String>['System', 'Light', 'Dark'],
+                              selected: s.themeMode,
+                              onSelect: (i) => s.themeMode = i,
+                            ),
+                    ),
                   ],
                 ),
-                HyoshiGlassMode.of(context)
-                    ? MSoftSelector(
-                        labels: const <String>['System', 'Light', 'Dark'],
-                        selected: s.themeMode,
-                        onSelect: (i) => s.themeMode = i,
-                      )
-                    : MSegmented(
-                        options: const <String>['System', 'Light', 'Dark'],
-                        selected: s.themeMode,
-                        onSelect: (i) => s.themeMode = i,
-                      ),
               ],
             ),
             if (_dynamicSupported)
@@ -172,6 +175,11 @@ class _SettingsPageState extends State<SettingsPage> {
               selected: s.bgGradient ? 1 : 0,
               onSelect: (i) => s.bgGradient = i == 1,
             ),
+            if (s.bgGradient)
+              _GradientRow(
+                key: const ValueKey<String>('gradient'),
+                settings: s,
+              ),
             MDropdownRow(
               title: 'Font',
               icon: Icons.text_fields,
@@ -179,11 +187,6 @@ class _SettingsPageState extends State<SettingsPage> {
               selected: s.fontChoice,
               onSelect: (i) => s.fontChoice = i,
             ),
-            if (s.bgGradient)
-              _GradientRow(
-                key: const ValueKey<String>('gradient'),
-                settings: s,
-              ),
             if (!s.liquid)
               MSwitchRow(
                 key: const ValueKey<String>('glass-bar'),

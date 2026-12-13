@@ -30,8 +30,13 @@ Future<void> main() async {
   });
 
   final settings = await AppSettings.load();
-  // Swap MemoryBridgeClient for the embedded-Python transport when it exists.
-  final bridge = MemoryBridgeClient();
+  // Backend follows the platform, not the window size: a tablet with the
+  // desktop sidebar still gets the mobile backend. Both are stubbed for now.
+  final backend = backendKindForPlatform();
+  final bridge = switch (backend) {
+    BackendKind.desktop => MemoryBridgeClient(),
+    BackendKind.mobile => MemoryBridgeClient(),
+  };
   final controller = HyoshiController(bridge, settings);
   await controller.start();
 

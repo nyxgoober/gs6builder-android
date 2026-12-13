@@ -2,6 +2,25 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
+
+/// The backend the UI talks to.
+///
+/// Chosen from the platform, never from the window size. A tablet running the
+/// desktop layout still uses the mobile backend; the two concerns are kept
+/// separate on purpose.
+enum BackendKind { mobile, desktop }
+
+BackendKind backendKindForPlatform() => switch (defaultTargetPlatform) {
+  TargetPlatform.android ||
+  TargetPlatform.iOS ||
+  TargetPlatform.fuchsia => BackendKind.mobile,
+  TargetPlatform.linux ||
+  TargetPlatform.macOS ||
+  TargetPlatform.windows => BackendKind.desktop,
+};
+
 /// Transport used by the UI to reach the Python core.
 ///
 /// The mobile implementation will talk to `serious_python` with the JSON

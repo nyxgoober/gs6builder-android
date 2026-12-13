@@ -729,7 +729,7 @@ class _GlassPanel extends StatelessWidget {
       decoration: _glassDecoration(
         radius: radius,
         fill: theme.colorScheme.surfaceContainer.withValues(
-          alpha: dark ? 0.55 : 0.60,
+          alpha: dark ? 0.88 : 0.92,
         ),
       ),
       child: ClipRRect(borderRadius: radius, child: child),
