@@ -92,8 +92,13 @@ Environment overrides read by the desktop core: `HYOSHI_PYTHON`, `HYOSHI_CORE` (
 - `analyze-flutter.yml`: `flutter analyze` and `flutter test` on every push.
 - `test-core.yml`: the Python tests (including a real chart compile) on Linux and Windows.
 - `android-wheels.yml`: Android wheels, reusable.
-- `build-flutter-apk.yml`: on pushes to `v4` (and manually) builds Android (debug-signed),
+- `build.yml`: on pushes to `v4` (and manually) builds Android (debug-signed),
   Windows and Linux dev artifacts, each carrying Python. No signing secrets, no release.
+- `release.yml`: manual; the same builds, plus release versioning, signing, attestation and
+  an optional GitHub Release.
+- `.github/actions/android-prepare` and `desktop-prepare` (toolchains + generated project)
+  and `flutter-build` (the build command and its retry loop) are used by both workflows, so
+  the dev and release builds only differ in versioning, signing, attestation and packaging.
 
 ## Known constraints
 

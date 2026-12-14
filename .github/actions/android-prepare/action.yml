@@ -1,0 +1,74 @@
+name: Prepare Android build
+description: >-
+  Everything the Android build does before `flutter pub get`: toolchains, synced upstream
+  code, the generated Flutter project, and the Chaquopy/Python overlay. Shared by build.yml
+  and release.yml so the dev and release builds cannot drift apart; versioning, signing and
+  packaging stay in the calling workflow.
+
+runs:
+  using: composite
+  steps:
+    # Chaquopy runs this Python to resolve requirements at build time; it must be 3.13
+    # to match the wheels.
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+
+    - name: Set up Java 17
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    # Caches Gradle downloads so most builds don't hit Maven Central, which
+    # rate-limits (HTTP 429) GitHub's shared runner IPs.
+    - name: Set up Gradle cache
+      uses: gradle/actions/setup-gradle@v4
+
+    - name: Set up Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        cache: true
+
+    # ubuntu-latest already ships ANDROID_HOME and cmdline-tools. Avoid
+    # android-actions/setup-android: its `sdkmanager tools` install fails
+    # because the legacy `tools` package no longer exists.
+    - name: Install Android platform
+      shell: bash
+      run: |
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          "platforms;android-37" "build-tools;35.0.0" > /dev/null || true
+
+    - name: Pull upstream builder code + bases
+      shell: bash
+      run: bash sync.sh
+
+    - name: Patch upstream for UnityPy 1.25
+      shell: bash
+      run: python core/tools/patch_upstream.py
+
+    - name: Download Android wheels
+      uses: actions/download-artifact@v8
+      with:
+        pattern: "wheels-*"
+        merge-multiple: true
+        path: wheels
+
+    - name: Generate platform files
+      shell: bash
+      working-directory: flutter
+      run: flutter create --platforms=android --org us.crafties --project-name hyoshi .
+
+    - name: Apply the app icon
+      shell: bash
+      run: sh flutter/tool/apply_android_icon.sh
+
+    - name: Add Python (Chaquopy, ffmpeg, sources, wheels)
+      shell: bash
+      run: python flutter/android_overlay/apply.py --wheels wheels
+
+    - name: Show SDK version
+      shell: bash
+      run: flutter --version

@@ -4,6 +4,10 @@ name: Release
 # This is the v4 counterpart of main's build-app.yml, wired to the Flutter app and the Python
 # core instead of the old Kotlin app. Unsigned development artifacts (Android, Windows, Linux)
 # are built by build.yml.
+#
+# The build steps are shared with build.yml through .github/actions/android-prepare,
+# desktop-prepare and flutter-build. Only versioning, signing, attestation and packaging are
+# release-specific.
 
 on:
   workflow_dispatch:
@@ -65,63 +69,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # Chaquopy runs this Python to resolve requirements at build time; it must be 3.13
-      # to match the wheels.
-      - name: Set up Python 3.13
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # Caches Gradle downloads so most builds don't hit Maven Central, which
-      # rate-limits (HTTP 429) GitHub's shared runner IPs.
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      # ubuntu-latest already ships ANDROID_HOME and cmdline-tools. Avoid
-      # android-actions/setup-android: its `sdkmanager tools` install fails
-      # because the legacy `tools` package no longer exists.
-      - name: Install Android platform
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37" "build-tools;35.0.0" > /dev/null || true
-
-      - name: Pull upstream builder code + bases
-        run: bash sync.sh
-
-      - name: Patch upstream for UnityPy 1.25
-        run: python core/tools/patch_upstream.py
-
-      - name: Download Android wheels
-        uses: actions/download-artifact@v8
-        with:
-          pattern: "wheels-*"
-          merge-multiple: true
-          path: wheels
-
-      - name: Generate platform files
-        working-directory: flutter
-        run: flutter create --platforms=android --org us.crafties --project-name hyoshi .
-
-      - name: Apply the app icon
-        run: sh flutter/tool/apply_android_icon.sh
-
-      - name: Add Python (Chaquopy, ffmpeg, sources, wheels)
-        run: python flutter/android_overlay/apply.py --wheels wheels
-
-      - name: Show SDK version
-        run: flutter --version
+      # Shared with build.yml: toolchains, sync.sh, Chaquopy overlay, wheels. Only the
+      # version, signing and packaging steps below are release-specific.
+      - name: Prepare the build
+        uses: ./.github/actions/android-prepare
 
       # One version, three places: the APK manifest (from pubspec), the desktop bundles (also
       # pubspec), and the in-app version/update check (kAppVersion). Flutter's --build-name /
@@ -182,21 +133,13 @@ jobs:
           grep -n 'signingConfigs\|getByName' flutter/android/app/build.gradle.kts
 
       - name: Build signed release APK
-        working-directory: flutter
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/release.keystore
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        # Retry: a 429 from Maven Central is temporary, and Flutter's own
-        # single retry is too quick to outlast it.
-        run: |
-          for i in 1 2 3; do
-            flutter build apk --release --target-platform android-arm64 && exit 0
-            echo "Build failed (attempt $i), retrying in 60s"
-            sleep 60
-          done
-          exit 1
+        uses: ./.github/actions/flutter-build
+        with:
+          command: flutter build apk --release --target-platform android-arm64
+          keystore_path: ${{ github.workspace }}/release.keystore
+          keystore_password: ${{ secrets.KEYSTORE_PASSWORD }}
+          key_alias: ${{ secrets.KEY_ALIAS }}
+          key_password: ${{ secrets.KEY_PASSWORD }}
 
       - name: Clean up keystore
         if: always()
@@ -263,44 +206,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # The bundler script only needs a Python to run itself; the one it ships is downloaded.
-      - name: Set up Python 3.13
-        uses: actions/setup-python@v7
+      # Shared with build.yml: toolchains, sync.sh, generated project, desktop naming. Only
+      # the version, attestation and packaging steps below are release-specific.
+      - name: Prepare the build
+        uses: ./.github/actions/desktop-prepare
         with:
-          python-version: "3.13"
-
-      # The GTK toolchain Flutter needs to compile a Linux desktop app.
-      - name: Install Linux build tools
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libstdc++-12-dev
-
-      # flutter-action unpacks the Windows SDK with unzip, which newer
-      # windows-latest images no longer ship (subosito/flutter-action#408).
-      - name: Ensure unzip exists
-        if: matrix.platform == 'windows'
-        run: command -v unzip || choco install unzip -y --no-progress
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Pull upstream builder code + bases
-        run: bash sync.sh
-
-      - name: Patch upstream for UnityPy 1.25
-        run: python core/tools/patch_upstream.py
-
-      - name: Generate platform files
-        working-directory: flutter
-        run: flutter create --platforms=${{ matrix.platform }} --org us.crafties --project-name hyoshi .
-
-      - name: Show "Hyoshi" instead of the lowercase project name
-        run: python flutter/tool/apply_desktop_name.py --platform ${{ matrix.platform }}
+          platform: ${{ matrix.platform }}
 
       # Desktop bundles read their version from pubspec, and the in-app version/update check
       # reads kAppVersion, so both get the release version before the build.
@@ -311,22 +222,14 @@ jobs:
           bump_version_code: ${{ github.event.inputs.bump_version_code }}
           build_number: ${{ github.run_number }}
 
-      - name: Show SDK version
-        run: flutter --version
-
       - name: Fetch dependencies
         working-directory: flutter
         run: flutter pub get
 
       - name: Build release (${{ matrix.platform }})
-        working-directory: flutter
-        run: |
-          for i in 1 2 3; do
-            ${{ matrix.build }} && exit 0
-            echo "Build failed (attempt $i), retrying in 60s"
-            sleep 60
-          done
-          exit 1
+        uses: ./.github/actions/flutter-build
+        with:
+          command: ${{ matrix.build }}
 
       # Python, its prebuilt wheels and the core, next to the executable. The script starts the
       # bundled interpreter exactly as the app does and fails the build if it cannot do real work.
