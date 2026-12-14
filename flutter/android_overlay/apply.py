@@ -96,6 +96,16 @@ def patch_app_gradle(android: str) -> None:
                     path, "the android { block")
     text = text.rstrip("\n") + f'''
 
+// Flutter's Gradle plugin adds armeabi-v7a/x86 to the debug variant even for a release build, and
+// Chaquopy rejects any ABI Python {PYTHON_VERSION} lacks. Strip them once the DSL is final.
+androidComponents {{
+    finalizeDsl {{ ext ->
+        val keep = setOf("arm64-v8a")
+        ext.defaultConfig.ndk.abiFilters.retainAll(keep)
+        ext.buildTypes.forEach {{ it.ndk.abiFilters.retainAll(keep) }}
+    }}
+}}
+
 chaquopy {{
     defaultConfig {{
         version = "{PYTHON_VERSION}"

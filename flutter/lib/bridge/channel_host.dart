@@ -61,7 +61,7 @@ class ChannelHost implements BridgeClient, OutputSink {
 
   @override
   Future<String> save(String path, String folder) async =>
-      await _guard(
+      await _guard<String?>(
         () => _method.invokeMethod<String>(
           'saveOutput',
           <String, String>{'path': path, 'folder': folder},

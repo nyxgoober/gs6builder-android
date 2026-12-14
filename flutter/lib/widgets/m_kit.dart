@@ -1,4 +1,4 @@
-import 'dart:io' show File;
+import 'dart:io' show File, FileSystemException;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/rendering.dart';
