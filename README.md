@@ -9,6 +9,12 @@ A fork of the upstream desktop app for packaging custom charts for [GridlessSeka
 
 License: AGPL-3.0
 
+## Where did gs6builder-android go?
+
+It didn't go anywhere! Hyoshi is the successor for gs6builder-android.
+
+Hyoshi is gs6builder-android but cross-platform, written in Flutter. iOS support is on the roadmap and will be implemented but the time is not confirmed.
+
 ## Building
 
 The app is Flutter (`flutter/`) over a Python core (`core/`).
