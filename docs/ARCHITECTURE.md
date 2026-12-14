@@ -58,7 +58,12 @@ python folder, extracts the base bundles from assets at first launch, and ships 
 ffmpeg build as `jniLibs` (it is run as a process, so the libraries must be extractable).
 Native Python packages come from wheels that `android-wheels.yml` builds from PyPI sdists
 with cibuildwheel; Pillow comes from Chaquopy's own repository. UnityPy's wheel has its
-`fmod_toolkit` requirement removed (`patch_unitypy.py`).
+`fmod_toolkit` requirement removed (`patch_unitypy.py`). `tpk_ar` is pure Python but only
+published as an sdist, and Chaquopy's pip cannot build one: without a wheel for it, pip
+backtracks from `UnityPy 1.25` to 1.7.43, which imports `tkinter` on Android. The wheels job
+builds the pinned UnityPy release, the `pure` job stages a `tpk_ar` wheel, and
+`requirements/android.txt` pins `UnityPy==1.25.4` so a missing wheel fails the build instead
+of silently downgrading.
 
 **Windows and Linux.** Nothing is compiled. `bundle_desktop_python.py` unpacks a relocatable
 CPython from python-build-standalone (checksum-verified) into `python/`, installs the wheels
@@ -95,6 +100,8 @@ Environment overrides read by the desktop core: `HYOSHI_PYTHON`, `HYOSHI_CORE` (
 - iOS has no `fork`/`exec`: `_ff()` must become a `FfmpegRunner` implementation using
   in-process libav bindings, and the niche wheels need mobile recipes. `FfmpegRunner` is
   initialised by `Service.init` but `gs6_api` and upstream still call `subprocess` directly.
-- `UnityPy` is unpinned; CI runs `core/tools/patch_upstream.py` after `sync.sh` for the `ObjectReader` changes in 1.25.x.
+- `UnityPy` is pinned to 1.25.4 (both requirement files) because 1.25 needs `tpk_ar`; letting
+  pip resolve it freely can downgrade to 1.7.43, which imports `tkinter`. CI runs
+  `core/tools/patch_upstream.py` after `sync.sh` for the `ObjectReader` changes in 1.25.x.
 - The Android Gradle patching targets the Kotlin-DSL project that `flutter create` emits
   today; `apply.py` stops with a message if the template changes shape.

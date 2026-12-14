@@ -9,10 +9,11 @@ description = "Headless chart-building core for Hyoshi (GridlessSekai6 custom ch
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "AGPL-3.0-only" }
-# Same set as requirements/desktop.txt, minus the pins that only matter for the bundle.
+# Same set as requirements/desktop.txt. UnityPy is pinned to the version core/tools/patch_upstream.py
+# targets (see requirements/android.txt for why a floating pin is dangerous on Android).
 dependencies = [
     "Pillow",
-    "UnityPy",
+    "UnityPy==1.25.4",
     "rg-converters>=3.0.0",
     "cricodecs>=1.2.0",
 ]

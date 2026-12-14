@@ -2,6 +2,10 @@
 # the app module). Pillow comes from Chaquopy's own package repository; every native
 # package below comes from the wheels that CI builds for Android (android-wheels.yml).
 Pillow
-UnityPy
+# Pinned, not floating: UnityPy 1.25 needs tpk_ar, and if Chaquopy's pip cannot satisfy
+# that it silently falls back to UnityPy 1.7.43, whose GameObject imports tkinter (which
+# Android does not have). The build stages a tpk_ar wheel; the pin makes a missing one fail
+# loudly instead of downgrading.
+UnityPy==1.25.4
 rg-converters>=3.0.0
 cricodecs>=1.2.0

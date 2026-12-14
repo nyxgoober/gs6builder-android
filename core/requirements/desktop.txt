@@ -3,7 +3,8 @@
 # --no-deps because UnityPy declares fmod_toolkit, which is replaced by shims/fmod_toolkit.py.
 # This is the full closure of the four packages upstream asks for (see deps.PACKAGES).
 Pillow
-UnityPy
+# Pinned to match the Android build (see requirements/android.txt) and core/tools/patch_upstream.py.
+UnityPy==1.25.4
 rg-converters>=3.0.0
 cricodecs>=1.2.0
 # UnityPy's own requirements

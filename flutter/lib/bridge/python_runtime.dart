@@ -90,7 +90,7 @@ class PythonRuntime {
     }
 
     final separator = windows ? ';' : ':';
-    final pythonPath = <String>[core, ...extraPath, if (env['PYTHONPATH'] case final p?) p];
+    final pythonPath = <String>[core, ...extraPath, ?env['PYTHONPATH']];
     return PythonRuntime(
       executable: python,
       arguments: _args,

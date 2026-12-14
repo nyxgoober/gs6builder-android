@@ -2,7 +2,7 @@ name: Android wheels
 
 # Builds the native Python packages for Android (CPython 3.13, arm64) from their PyPI sdists,
 # which is what Chaquopy installs into the app. Nothing here is specific to Hyoshi's UI:
-# build-flutter-apk.yml calls this and feeds the artifacts to the Gradle build.
+# build.yml and release.yml call this and feed the artifacts to the Gradle build.
 #
 # Desktop does not build anything: it installs the prebuilt PyPI wheels (see
 # flutter/tool/bundle_desktop_python.py).
@@ -26,6 +26,12 @@ jobs:
           - astc-encoder-py
           - lz4
           - brotli
+        include:
+          # Build the pinned release, not whatever is newest: requirements/android.txt asks
+          # for exactly this version, so a newer wheel here would leave the app build with no
+          # matching distribution. Keep in sync with core/requirements/android.txt.
+          - pkg: UnityPy
+            version: "1.25.4"
 
     steps:
       - name: Checkout repository
@@ -49,7 +55,7 @@ jobs:
           print("sdist:", u["filename"])
           PY
         env:
-          PKG: "${{ matrix.pkg }}"
+          PKG: "${{ matrix.pkg }}${{ matrix.version && format('=={0}', matrix.version) || '' }}"
 
       - name: Patch sdist for Android (cricodecs, rg-converters)
         if: matrix.pkg == 'cricodecs' || matrix.pkg == 'rg-converters'
@@ -112,5 +118,27 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: "wheels-${{ matrix.pkg }}"
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  pure:
+    # Packages that are pure Python but only published as an sdist: Chaquopy's pip cannot
+    # build them, and an unsatisfiable requirement makes pip backtrack to an old release
+    # instead of failing. UnityPy 1.25 needs tpk_ar, so ship it as a wheel.
+    name: Pure-Python wheels
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build tpk_ar
+        run: python -m pip wheel --no-deps --wheel-dir wheelhouse tpk_ar
+
+      - name: Upload wheel artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: wheels-tpk_ar
           path: wheelhouse/*.whl
           if-no-files-found: error
