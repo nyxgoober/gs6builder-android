@@ -1,4 +1,4 @@
-name: Build Flutter App
+name: Build App
 
 # Development artifacts only: builds the Flutter app in release mode for
 # Android (default debug signing), Windows and Linux (both unsigned), and

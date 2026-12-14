@@ -1,0 +1,84 @@
+name: Set app version
+description: >-
+  Writes the release version into flutter/pubspec.yaml (the versionName/versionCode the
+  APK manifest and the desktop bundles use) and into flutter/lib/app/app_info.dart
+  (kAppVersion, which the settings page and the update checker read).
+
+inputs:
+  version:
+    description: Release tag, e.g. v4.0.0. The leading v and prerelease suffix are stripped.
+    required: true
+  bump_version_code:
+    description: "'true' to take the workflow run number as the build number."
+    required: true
+  build_number:
+    description: The workflow run number, used when bump_version_code is true.
+    required: true
+
+outputs:
+  name:
+    description: Resolved version name.
+    value: ${{ steps.set.outputs.name }}
+  code:
+    description: Resolved build number.
+    value: ${{ steps.set.outputs.code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Patch pubspec.yaml and app_info.dart
+      id: set
+      shell: python
+      env:
+        RAW_VERSION: ${{ inputs.version }}
+        BUMP_VERSION_CODE: ${{ inputs.bump_version_code }}
+        BUILD_NUMBER: ${{ inputs.build_number }}
+      run: |
+        import os
+        import re
+        from pathlib import Path
+
+        raw = os.environ["RAW_VERSION"]
+
+        # Same rule as main's build-app.yml: strip the leading v and the prerelease suffix.
+        name = re.sub(r"^[vV]", "", raw)
+        name = re.sub(r"-[A-Za-z]+[0-9]*$", "", name)
+        if not name:
+            raise SystemExit(f"computed version is empty (input was {raw!r})")
+
+        pubspec = Path("flutter/pubspec.yaml")
+        text = pubspec.read_text(encoding="utf-8")
+        match = re.search(r"^version:\s*(\S+)\s*$", text, re.MULTILINE)
+        if not match:
+            raise SystemExit("no version: line in flutter/pubspec.yaml")
+
+        old = match.group(1)
+        _, _, old_code = old.partition("+")
+        if os.environ["BUMP_VERSION_CODE"] == "true":
+            code = os.environ["BUILD_NUMBER"]
+        else:
+            code = old_code or "1"
+
+        text = re.sub(
+            r"^version:\s*\S+\s*$",
+            f"version: {name}+{code}",
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        with open(pubspec, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+
+        info = Path("flutter/lib/app/app_info.dart")
+        source = info.read_text(encoding="utf-8")
+        source, n = re.subn(r"kAppVersion = '[^']*'", f"kAppVersion = '{name}'", source)
+        if n != 1:
+            raise SystemExit("could not find kAppVersion in flutter/lib/app/app_info.dart")
+        with open(info, "w", encoding="utf-8", newline="\n") as f:
+            f.write(source)
+
+        print(f"pubspec version: {old} -> {name}+{code}")
+        print(f"kAppVersion -> {name}")
+
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"name={name}\ncode={code}\n")
