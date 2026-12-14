@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 const String kAppVersion = '0.1.0';
 
 /// GitHub repo the update check reads releases from.
-const String kRepo = 'nyxgoober/gs6builder-android';
+const String kRepo = 'nyxgoober/hyoshi';
 
 /// The launcher icon, clipped to a circle for the info and license headers.
 class AppIconBadge extends StatelessWidget {

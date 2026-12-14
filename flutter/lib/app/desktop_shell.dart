@@ -7,6 +7,13 @@ import 'shell_parts.dart';
 /// Width of the sidebar when collapsed to icons.
 const double _kRailWidth = 76;
 
+/// Width of the column every sidebar icon is centred in. It fills a collapsed
+/// row exactly, so icons stay put while the sidebar animates.
+const double _kIconSlot = _kRailWidth - 24;
+
+const Duration _kSidebarDuration = Duration(milliseconds: 250);
+const Curve _kSidebarCurve = Curves.easeInOutCubic;
+
 /// Filled counterparts of [kTabIcons], shown on the selected row.
 const List<IconData> _selectedIcons = <IconData>[
   Icons.file_download,
@@ -78,12 +85,16 @@ class _DesktopShellState extends State<DesktopShell> {
           ),
       ],
     );
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _kSidebarDuration;
     Widget shell = Row(
       children: <Widget>[
         _Sidebar(
           selected: barIndex,
           onTab: onTab,
           collapsed: _collapsed,
+          duration: duration,
           onToggle: () => setState(() => _collapsed = !_collapsed),
         ),
         Expanded(child: content),
@@ -107,7 +118,9 @@ class _DesktopShellState extends State<DesktopShell> {
       children: <Widget>[
         shell,
         if (toast != null)
-          Positioned(
+          AnimatedPositioned(
+            duration: duration,
+            curve: _kSidebarCurve,
             left: sidebarWidth + 24,
             right: 24,
             bottom: 24 + kActionRowHeight,
@@ -129,12 +142,14 @@ class _Sidebar extends StatelessWidget {
     required this.selected,
     required this.onTab,
     required this.collapsed,
+    required this.duration,
     required this.onToggle,
   });
 
   final int selected;
   final ValueChanged<int> onTab;
   final bool collapsed;
+  final Duration duration;
   final VoidCallback onToggle;
 
   @override
@@ -161,32 +176,45 @@ class _Sidebar extends StatelessWidget {
           onTap: () => onTab(index),
           child: SizedBox(
             height: liquid ? 36 : 48,
-            child: collapsed
-                ? Center(child: icon)
-                : Row(
-                    children: <Widget>[
-                      const SizedBox(width: 16),
-                      icon,
-                      const SizedBox(width: 16),
-                      Text(
-                        kTabLabels[index],
-                        style: TextStyle(
-                          color: textColor,
-                          fontWeight: active
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: _kIconSlot,
+                  height: double.infinity,
+                  // The tooltip wraps only the icon, so toggling it leaves the
+                  // animating label's state alone.
+                  child: collapsed
+                      ? Tooltip(
+                          message: kTabLabels[index],
+                          child: Center(child: icon),
+                        )
+                      : Center(child: icon),
+                ),
+                Expanded(
+                  child: AnimatedOpacity(
+                    opacity: collapsed ? 0 : 1,
+                    duration: duration,
+                    curve: _kSidebarCurve,
+                    child: Text(
+                      kTabLabels[index],
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                      style: TextStyle(
+                        color: textColor,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                       ),
-                    ],
+                    ),
                   ),
+                ),
+              ],
+            ),
           ),
         ),
       );
       return Padding(
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: liquid ? 2 : 6),
-        child: collapsed
-            ? Tooltip(message: kTabLabels[index], child: row)
-            : row,
+        child: row,
       );
     }
 
@@ -196,13 +224,18 @@ class _Sidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
             child: Align(
-              alignment: collapsed ? Alignment.center : Alignment.centerLeft,
-              child: IconButton(
-                tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-                onPressed: onToggle,
-                icon: Icon(collapsed ? Icons.menu : Icons.menu_open),
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: _kIconSlot,
+                child: Center(
+                  child: IconButton(
+                    tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
+                    onPressed: onToggle,
+                    icon: Icon(collapsed ? Icons.menu : Icons.menu_open),
+                  ),
+                ),
               ),
             ),
           ),
@@ -217,7 +250,9 @@ class _Sidebar extends StatelessWidget {
       ),
     );
 
-    return SizedBox(
+    return AnimatedContainer(
+      duration: duration,
+      curve: _kSidebarCurve,
       width: collapsed ? _kRailWidth : kSidebarWidth,
       child: liquid
           ? HyoshiGlassSurface(radius: 0, clarity: 0.3, child: items)

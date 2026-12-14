@@ -8,14 +8,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/app_info.dart';
 import '../app/popups.dart';
+import '../app/python_licenses.dart';
 import '../glass/glass.dart';
 import '../widgets/m_kit.dart';
 
 /// The groups shown on the licenses page, in display order.
-enum LicenseGroup { backend, frontend, utilities, libraries, other }
+enum LicenseGroup { backend, runtime, frontend, utilities, libraries, other }
 
 String _groupLabel(LicenseGroup group) => switch (group) {
   LicenseGroup.backend => 'Backend',
+  LicenseGroup.runtime => 'Runtime',
   LicenseGroup.frontend => 'Frontend',
   LicenseGroup.utilities => 'Utilities',
   LicenseGroup.libraries => 'Libraries',
@@ -24,6 +26,7 @@ String _groupLabel(LicenseGroup group) => switch (group) {
 
 IconData _groupIcon(LicenseGroup group) => switch (group) {
   LicenseGroup.backend => Icons.terminal,
+  LicenseGroup.runtime => Icons.memory,
   LicenseGroup.frontend => Icons.layers_outlined,
   LicenseGroup.utilities => Icons.build_outlined,
   LicenseGroup.libraries => Icons.account_tree_outlined,
@@ -32,19 +35,19 @@ IconData _groupIcon(LicenseGroup group) => switch (group) {
 
 /// Known packages are placed in the group that describes what they do here;
 /// the rest are matched by name and then fall back to Other.
-const Map<String, LicenseGroup> _known = <String, LicenseGroup>{
+final Map<String, LicenseGroup> _known = <String, LicenseGroup>{
   'flutter': LicenseGroup.frontend,
   'sky_engine': LicenseGroup.frontend,
   'material_ui': LicenseGroup.frontend,
   'liquid_glass_widgets': LicenseGroup.frontend,
   'dynamic_color': LicenseGroup.frontend,
   'cupertino_ui': LicenseGroup.frontend,
-  'shared_preferences': LicenseGroup.backend,
-  'shared_preferences_android': LicenseGroup.backend,
-  'shared_preferences_platform_interface': LicenseGroup.backend,
-  'path_provider': LicenseGroup.backend,
-  'path_provider_android': LicenseGroup.backend,
-  'path_provider_platform_interface': LicenseGroup.backend,
+  'shared_preferences': LicenseGroup.utilities,
+  'shared_preferences_android': LicenseGroup.utilities,
+  'shared_preferences_platform_interface': LicenseGroup.utilities,
+  'path_provider': LicenseGroup.utilities,
+  'path_provider_android': LicenseGroup.utilities,
+  'path_provider_platform_interface': LicenseGroup.utilities,
   'file_picker': LicenseGroup.utilities,
   'file_picker_android': LicenseGroup.utilities,
   'url_launcher': LicenseGroup.utilities,
@@ -60,7 +63,18 @@ const Map<String, LicenseGroup> _known = <String, LicenseGroup>{
   'characters': LicenseGroup.libraries,
   'typed_data': LicenseGroup.libraries,
   'vector_graphics': LicenseGroup.libraries,
-  'Mornye (liquid glass components)': LicenseGroup.libraries,
+  'Mornye (liquid glass components)': LicenseGroup.frontend,
+  'Inter (font)': LicenseGroup.frontend,
+  'Intern (font)': LicenseGroup.frontend,
+  // The Python backend and the native tools it runs.
+  for (final name in kPythonLicensePackages) name: LicenseGroup.backend,
+  // What runs the backend, as opposed to what it imports. These come after the
+  // loop above so that they replace its entries.
+  'Chaquopy': LicenseGroup.runtime,
+  'FFmpeg (Android)': LicenseGroup.runtime,
+  'FFmpeg (desktop)': LicenseGroup.runtime,
+  'Python (CPython)': LicenseGroup.runtime,
+  'python-build-standalone': LicenseGroup.runtime,
 };
 
 LicenseGroup _groupFor(Iterable<String> packages) {
@@ -72,14 +86,12 @@ LicenseGroup _groupFor(Iterable<String> packages) {
     final name = package.toLowerCase();
     if (name.contains('picker') ||
         name.contains('launcher') ||
-        name.contains('permission')) {
-      return LicenseGroup.utilities;
-    }
-    if (name.contains('storage') ||
+        name.contains('permission') ||
+        name.contains('storage') ||
         name.contains('preference') ||
         name.contains('provider') ||
         name.contains('sqlite')) {
-      return LicenseGroup.backend;
+      return LicenseGroup.utilities;
     }
     if (name.contains('ui') || name.contains('flutter')) {
       return LicenseGroup.frontend;
@@ -136,9 +148,21 @@ String _summaryOf(LicenseEntry license) {
   return '${value.substring(0, 64)}…';
 }
 
-/// The licenses index: one row per category. Each opens its own page.
+/// The licenses view inside the Settings tab: an index with one row per
+/// category, or the packages of [group]. The shell owns which one is showing.
 class LicensesPage extends StatefulWidget {
-  const LicensesPage({super.key});
+  const LicensesPage({
+    super.key,
+    required this.group,
+    required this.onOpenGroup,
+    required this.onBack,
+    required this.bottomPad,
+  });
+
+  final LicenseGroup? group;
+  final ValueChanged<LicenseGroup> onOpenGroup;
+  final VoidCallback onBack;
+  final double bottomPad;
 
   @override
   State<LicensesPage> createState() => _LicensesPageState();
@@ -175,75 +199,81 @@ class _LicensesPageState extends State<LicensesPage> {
     super.dispose();
   }
 
-  void _openGroup(LicenseGroup group, List<_Entry> entries) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => _LicenseGroupPage(group: group, entries: entries),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: FutureBuilder<Map<LicenseGroup, List<_Entry>>>(
-        future: _grouped,
-        builder: (context, snapshot) {
-          final grouped = snapshot.data;
-          return MPage(
-            title: 'Licenses',
-            scroll: _scroll,
-            bottomPad: 24 + MediaQuery.paddingOf(context).bottom,
-            onBack: () => Navigator.of(context).pop(),
-            children: <Widget>[
-              Column(
-                children: <Widget>[
-                  const AppIconBadge(size: 56),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Hyoshi $kAppVersion',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Third-party code bundled with this app',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+    return FutureBuilder<Map<LicenseGroup, List<_Entry>>>(
+      future: _grouped,
+      builder: (context, snapshot) {
+        final grouped = snapshot.data;
+        final group = widget.group;
+        if (group != null && grouped != null) {
+          return _LicenseGroupPage(
+            group: group,
+            entries: grouped[group]!,
+            onBack: widget.onBack,
+            bottomPad: widget.bottomPad,
+          );
+        }
+        return MPage(
+          title: 'Licenses',
+          scroll: _scroll,
+          bottomPad: widget.bottomPad,
+          onBack: widget.onBack,
+          children: <Widget>[
+            Column(
+              children: <Widget>[
+                const AppIconBadge(size: 56),
+                const SizedBox(height: 12),
+                Text(
+                  'Hyoshi $kAppVersion',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Third-party code bundled with this app',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+            if (grouped == null)
+              const Center(child: CircularProgressIndicator())
+            else
+              MSection(
+                title: 'Categories',
+                rows: <Widget>[
+                  for (final group in LicenseGroup.values)
+                    if (grouped[group]!.isNotEmpty)
+                      MArrowRow(
+                        key: ValueKey<String>(group.name),
+                        title: _groupLabel(group),
+                        summary: grouped[group]!.length == 1
+                            ? '1 package'
+                            : '${grouped[group]!.length} packages',
+                        icon: _groupIcon(group),
+                        onTap: () => widget.onOpenGroup(group),
+                      ),
                 ],
               ),
-              if (grouped == null)
-                const Center(child: CircularProgressIndicator())
-              else
-                MSection(
-                  title: 'Categories',
-                  rows: <Widget>[
-                    for (final group in LicenseGroup.values)
-                      if (grouped[group]!.isNotEmpty)
-                        MArrowRow(
-                          key: ValueKey<String>(group.name),
-                          title: _groupLabel(group),
-                          summary: grouped[group]!.length == 1
-                              ? '1 package'
-                              : '${grouped[group]!.length} packages',
-                          icon: _groupIcon(group),
-                          onTap: () => _openGroup(group, grouped[group]!),
-                        ),
-                  ],
-                ),
-            ],
-          );
-        },
-      ),
+          ],
+        );
+      },
     );
   }
 }
 
 /// The packages of one category. Tapping one shows its license text.
 class _LicenseGroupPage extends StatefulWidget {
-  const _LicenseGroupPage({required this.group, required this.entries});
+  const _LicenseGroupPage({
+    required this.group,
+    required this.entries,
+    required this.onBack,
+    required this.bottomPad,
+  });
 
   final LicenseGroup group;
   final List<_Entry> entries;
+  final VoidCallback onBack;
+  final double bottomPad;
 
   @override
   State<_LicenseGroupPage> createState() => _LicenseGroupPageState();
@@ -292,32 +322,30 @@ class _LicenseGroupPageState extends State<_LicenseGroupPage> {
   @override
   Widget build(BuildContext context) {
     final entries = widget.entries;
-    return Scaffold(
-      body: MPage.sliver(
-        title: _groupLabel(widget.group),
-        scroll: _scroll,
-        bottomPad: 24 + MediaQuery.paddingOf(context).bottom,
-        onBack: () => Navigator.of(context).pop(),
-        // Lazy, so a category with hundreds of engine licenses only builds the
-        // rows on screen instead of the whole list in one frame.
-        sliver: SliverList.builder(
-          itemCount: entries.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) return const _SectionLabel('Packages');
-            final entry = entries[index - 1];
-            return _PackageRow(
-              first: index == 1,
-              last: index == entries.length,
-              child: MArrowRow(
-                key: ValueKey<String>('${entry.package}:${index - 1}'),
-                title: entry.package,
-                summary: entry.summary,
-                icon: _groupIcon(widget.group),
-                onTap: () => _showLicense(context, entry),
-              ),
-            );
-          },
-        ),
+    return MPage.sliver(
+      title: _groupLabel(widget.group),
+      scroll: _scroll,
+      bottomPad: widget.bottomPad,
+      onBack: widget.onBack,
+      // Lazy, so a category with hundreds of engine licenses only builds the
+      // rows on screen instead of the whole list in one frame.
+      sliver: SliverList.builder(
+        itemCount: entries.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) return const _SectionLabel('Packages');
+          final entry = entries[index - 1];
+          return _PackageRow(
+            first: index == 1,
+            last: index == entries.length,
+            child: MArrowRow(
+              key: ValueKey<String>('${entry.package}:${index - 1}'),
+              title: entry.package,
+              summary: entry.summary,
+              icon: _groupIcon(widget.group),
+              onTap: () => _showLicense(context, entry),
+            ),
+          );
+        },
       ),
     );
   }

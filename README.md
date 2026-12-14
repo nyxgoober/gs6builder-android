@@ -11,3 +11,18 @@ A fork of the upstream desktop app for packaging custom charts for [GridlessSeka
 (`mods/CUSTOM_CHARTS/builder` in GridlessSekai6).
 
 License: AGPL-3.0
+
+## Building
+
+The app is Flutter (`flutter/`) over a Python core (`core/`).
+
+```sh
+./sync.sh                                                       # upstream modules + bases
+python -m pip install --only-binary=:all: --no-deps -r core/requirements/desktop.txt
+cd flutter && flutter create --platforms=linux --org us.crafties --project-name hyoshi .
+flutter run -d linux                                            # uses python3 from PATH
+```
+
+CI builds Android (Chaquopy), Windows and Linux (a bundled Python with prebuilt wheels); see
+`docs/ARCHITECTURE.md` for the layout and `flutter/android_overlay/README.md` for building the
+Android app locally.

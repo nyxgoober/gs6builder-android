@@ -3,6 +3,10 @@ name: Build Flutter App
 # Development artifacts only: builds the Flutter app in release mode for
 # Android (default debug signing), Windows and Linux (both unsigned), and
 # uploads each to this workflow run. No keystore secrets, no GitHub Release, no attestation.
+#
+# Every build carries the Python core:
+#   Android  Chaquopy, with wheels built from sdists by android-wheels.yml
+#   Windows/Linux  a private CPython plus prebuilt PyPI wheels (nothing is compiled)
 
 on:
   workflow_dispatch:
@@ -11,7 +15,120 @@ on:
       - v4
 
 jobs:
-  build:
+  wheels:
+    name: Android wheels
+    uses: ./.github/workflows/android-wheels.yml
+
+  android:
+    name: android
+    needs: wheels
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Chaquopy runs this Python to resolve requirements at build time; it must be 3.13
+      # to match the wheels.
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Caches Gradle downloads so most builds don't hit Maven Central, which
+      # rate-limits (HTTP 429) GitHub's shared runner IPs.
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # ubuntu-latest already ships ANDROID_HOME and cmdline-tools. Avoid
+      # android-actions/setup-android: its `sdkmanager tools` install fails
+      # because the legacy `tools` package no longer exists.
+      - name: Install Android platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37" "build-tools;35.0.0" > /dev/null || true
+
+      - name: Pull upstream builder code + bases
+        run: bash sync.sh
+
+      - name: Patch upstream for UnityPy 1.25
+        run: python core/tools/patch_upstream.py
+
+      - name: Download Android wheels
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "wheels-*"
+          merge-multiple: true
+          path: wheels
+
+      - name: Generate platform files
+        working-directory: flutter
+        run: flutter create --platforms=android --org us.crafties --project-name hyoshi .
+
+      - name: Apply the app icon
+        run: sh flutter/tool/apply_android_icon.sh
+
+      - name: Add Python (Chaquopy, ffmpeg, sources, wheels)
+        run: python flutter/android_overlay/apply.py --wheels wheels
+
+      - name: Show SDK version
+        run: flutter --version
+
+      - name: Fetch dependencies
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Build release (android)
+        working-directory: flutter
+        # Retry: a 429 from Maven Central is temporary, and Flutter's own
+        # single retry is too quick to outlast it.
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --target-platform android-arm64 && exit 0
+            echo "Build failed (attempt $i), retrying in 60s"
+            sleep 60
+          done
+          exit 1
+
+      - name: Stage APK with checksum
+        run: |
+          APK=$(find flutter/build/app/outputs/flutter-apk -name "*.apk" | head -n1)
+          if [ -z "$APK" ]; then
+            echo "::error::no Flutter APK found under flutter/build/app/outputs/flutter-apk"
+            exit 1
+          fi
+          NAME="hyoshi-flutter-dev-${{ github.run_number }}"
+          mkdir -p artifacts
+          cp "$APK" "artifacts/${NAME}.apk"
+          (cd artifacts && sha256sum "${NAME}.apk" > SHA256SUMS)
+          cat artifacts/SHA256SUMS
+
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: hyoshi-flutter-android-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: error
+
+  desktop:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     permissions:
@@ -22,15 +139,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: android
-            os: ubuntu-latest
-            build: flutter build apk --release --target-platform android-arm64
           - platform: windows
             os: windows-latest
             build: flutter build windows --release
+            out: flutter/build/windows/x64/runner/Release
           - platform: linux
             os: ubuntu-latest
             build: flutter build linux --release
+            out: flutter/build/linux/x64/release/bundle
 
     defaults:
       run:
@@ -41,18 +157,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Java 17
-        if: matrix.platform == 'android'
-        uses: actions/setup-java@v6
+      # The bundler script only needs a Python to run itself; the one it ships is downloaded.
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
         with:
-          distribution: temurin
-          java-version: "17"
-
-      # Caches Gradle downloads so most builds don't hit Maven Central, which
-      # rate-limits (HTTP 429) GitHub's shared runner IPs.
-      - name: Set up Gradle cache
-        if: matrix.platform == 'android'
-        uses: gradle/actions/setup-gradle@v4
+          python-version: "3.13"
 
       # The GTK toolchain Flutter needs to compile a Linux desktop app.
       - name: Install Linux build tools
@@ -74,22 +183,18 @@ jobs:
           channel: stable
           cache: true
 
-      # ubuntu-latest already ships ANDROID_HOME and cmdline-tools. Avoid
-      # android-actions/setup-android: its `sdkmanager tools` install fails
-      # because the legacy `tools` package no longer exists.
-      - name: Install Android platform
-        if: matrix.platform == 'android'
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37" "build-tools;35.0.0" > /dev/null || true
+      - name: Pull upstream builder code + bases
+        run: bash sync.sh
+
+      - name: Patch upstream for UnityPy 1.25
+        run: python core/tools/patch_upstream.py
 
       - name: Generate platform files
         working-directory: flutter
         run: flutter create --platforms=${{ matrix.platform }} --org us.crafties --project-name hyoshi .
 
-      - name: Apply the app icon
-        if: matrix.platform == 'android'
-        run: sh flutter/tool/apply_android_icon.sh
+      - name: Show "Hyoshi" instead of the lowercase project name
+        run: python flutter/tool/apply_desktop_name.py --platform ${{ matrix.platform }}
 
       - name: Show SDK version
         run: flutter --version
@@ -100,8 +205,6 @@ jobs:
 
       - name: Build release (${{ matrix.platform }})
         working-directory: flutter
-        # Retry: a 429 from Maven Central is temporary, and Flutter's own
-        # single retry is too quick to outlast it.
         run: |
           for i in 1 2 3; do
             ${{ matrix.build }} && exit 0
@@ -110,26 +213,17 @@ jobs:
           done
           exit 1
 
-      - name: Stage APK with checksum
-        if: matrix.platform == 'android'
-        run: |
-          APK=$(find flutter/build/app/outputs/flutter-apk -name "*.apk" | head -n1)
-          if [ -z "$APK" ]; then
-            echo "::error::no Flutter APK found under flutter/build/app/outputs/flutter-apk"
-            exit 1
-          fi
-          NAME="hyoshi-flutter-dev-${{ github.run_number }}"
-          mkdir -p artifacts
-          cp "$APK" "artifacts/${NAME}.apk"
-          (cd artifacts && sha256sum "${NAME}.apk" > SHA256SUMS)
-          cat artifacts/SHA256SUMS
+      # Python, its prebuilt wheels and the core, next to the executable. The script starts the
+      # bundled interpreter exactly as the app does and fails the build if it cannot do real work.
+      - name: Bundle Python
+        run: python flutter/tool/bundle_desktop_python.py --platform ${{ matrix.platform }} --dest ${{ matrix.out }}
 
-      # The exe needs the DLLs and data/ folder next to it, so ship the whole
+      # The exe needs the DLLs, data/ and the Python folders next to it, so ship the whole
       # Release directory.
       - name: Stage Windows build
         if: matrix.platform == 'windows'
         run: |
-          OUT=flutter/build/windows/x64/runner/Release
+          OUT=${{ matrix.out }}
           if [ ! -f "$OUT/hyoshi.exe" ]; then
             echo "::error::hyoshi.exe not found under $OUT"
             exit 1
@@ -141,7 +235,7 @@ jobs:
       - name: Stage Linux build
         if: matrix.platform == 'linux'
         run: |
-          OUT=flutter/build/linux/x64/release/bundle
+          OUT=${{ matrix.out }}
           if [ ! -f "$OUT/hyoshi" ]; then
             echo "::error::hyoshi binary not found under $OUT"
             exit 1

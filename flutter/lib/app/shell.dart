@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../bridge/bridge_client.dart' show BackendKind, backendKindForPlatform;
 import '../glass/glass.dart';
 import '../pages/files_page.dart';
+import '../pages/licenses_page.dart';
 import '../pages/metadata_page.dart';
 import '../pages/settings_page.dart';
 import 'app_controller.dart';
@@ -52,6 +54,11 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
   int? _navTarget;
   int _navToken = 0;
   bool _importOpen = false;
+
+  /// Licenses is a view inside the Settings tab, so the sidebar or tab bar
+  /// stays put. A null group is the category index.
+  bool _licensesOpen = false;
+  LicenseGroup? _licenseGroup;
   String? _toast;
   Timer? _toastTimer;
 
@@ -143,13 +150,33 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
 
   // ---- navigation ---------------------------------------------------------
 
+  void _licensesBack() {
+    setState(() {
+      if (_licenseGroup != null) {
+        _licenseGroup = null;
+      } else {
+        _licensesOpen = false;
+      }
+    });
+  }
+
   void _onTab(int index) {
     if (index == 0) {
       _openImport();
       return;
     }
     final page = index - 1;
-    if (page == _page) return;
+    if (page == _page) {
+      // Tapping Settings again returns from Licenses.
+      if (page == 2 && _licensesOpen) {
+        c.tick();
+        setState(() {
+          _licensesOpen = false;
+          _licenseGroup = null;
+        });
+      }
+      return;
+    }
     c.tick();
     final token = ++_navToken;
     setState(() {
@@ -194,7 +221,9 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
         final hasBackground = s.liquid || s.bgGradient;
         final background = hasBackground
             ? HyoshiBackground(
-                gradient: s.bgGradient ? AppSettings.parseColors(s.bgColors) : null,
+                gradient: s.bgGradient
+                    ? AppSettings.parseColors(s.bgColors)
+                    : null,
                 begin: switch (s.bgDirection) {
                   0 => Alignment.topCenter,
                   2 => Alignment.centerLeft,
@@ -207,31 +236,31 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
 
         final Widget shell =
             MediaQuery.sizeOf(context).width >= kDesktopUiBreakpoint
-                ? DesktopShell(
-                    pages: _pages,
-                    controller: c,
-                    barIndex: barIndex,
-                    onTab: _onTab,
-                    background: background,
-                    keyboardUp: keyboardUp,
-                    toast: _toast,
-                    busy: c.busy,
-                    status: c.status,
-                  )
-                : MobileShell(
-                    pages: _pages,
-                    controller: c,
-                    barIndex: barIndex,
-                    onTab: _onTab,
-                    background: background,
-                    hasBackground: hasBackground,
-                    glassBar: s.glassBar || s.liquid,
-                    keyboardUp: keyboardUp,
-                    inset: MediaQuery.paddingOf(context).bottom,
-                    toast: _toast,
-                    busy: c.busy,
-                    status: c.status,
-                  );
+            ? DesktopShell(
+                pages: _pages,
+                controller: c,
+                barIndex: barIndex,
+                onTab: _onTab,
+                background: background,
+                keyboardUp: keyboardUp,
+                toast: _toast,
+                busy: c.busy,
+                status: c.status,
+              )
+            : MobileShell(
+                pages: _pages,
+                controller: c,
+                barIndex: barIndex,
+                onTab: _onTab,
+                background: background,
+                hasBackground: hasBackground,
+                glassBar: s.glassBar || s.liquid,
+                keyboardUp: keyboardUp,
+                inset: MediaQuery.paddingOf(context).bottom,
+                toast: _toast,
+                busy: c.busy,
+                status: c.status,
+              );
 
         final iconBrightness = dark ? Brightness.light : Brightness.dark;
         return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -242,7 +271,14 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
             systemNavigationBarIconBrightness: iconBrightness,
             systemNavigationBarContrastEnforced: false,
           ),
-          child: shell,
+          // The system back button steps out of Licenses before leaving.
+          child: PopScope<Object?>(
+            canPop: _page != 2 || !_licensesOpen,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _licensesBack();
+            },
+            child: shell,
+          ),
         );
       },
     );
@@ -252,6 +288,11 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     return PageView(
       key: _pagerKey,
       controller: _pager,
+      // Desktop builds switch pages from the sidebar only: a trackpad or wheel
+      // swipe must not carry you to another page. Taps still animate the pager.
+      physics: backendKindForPlatform() == BackendKind.desktop
+          ? const NeverScrollableScrollPhysics()
+          : null,
       onPageChanged: (page) {
         if (_navTarget != null) return;
         c.tick();
@@ -273,11 +314,37 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
           ),
         ),
         _KeepAlive(
-          child: SettingsPage(
-            controller: c,
-            settings: s,
-            scroll: _scrolls[2],
-            bottomPad: bottomPad,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              // Kept mounted so it is still scrolled to the same place on
+              // the way back.
+              Offstage(
+                offstage: _licensesOpen,
+                child: SettingsPage(
+                  controller: c,
+                  settings: s,
+                  scroll: _scrolls[2],
+                  bottomPad: bottomPad,
+                  onOpenLicenses: () => setState(() => _licensesOpen = true),
+                ),
+              ),
+              if (_licensesOpen)
+                TweenAnimationBuilder<double>(
+                  key: ValueKey<LicenseGroup?>(_licenseGroup),
+                  tween: Tween<double>(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 200),
+                  builder: (_, value, child) =>
+                      Opacity(opacity: value, child: child),
+                  child: LicensesPage(
+                    group: _licenseGroup,
+                    onOpenGroup: (group) =>
+                        setState(() => _licenseGroup = group),
+                    onBack: _licensesBack,
+                    bottomPad: bottomPad,
+                  ),
+                ),
+            ],
           ),
         ),
       ],

@@ -48,3 +48,9 @@ jobs:
         if: steps.check.outputs.exists == 'true'
         working-directory: flutter
         run: flutter analyze
+
+      # Protocol and output-folder tests (they start a tiny fake Python server).
+      - name: Test
+        if: steps.check.outputs.exists == 'true'
+        working-directory: flutter
+        run: flutter test

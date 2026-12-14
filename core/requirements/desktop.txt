@@ -1,0 +1,23 @@
+# Everything the desktop bundle needs, as prebuilt wheels (never built from source):
+#   pip install --only-binary=:all: --no-deps -r requirements/desktop.txt
+# --no-deps because UnityPy declares fmod_toolkit, which is replaced by shims/fmod_toolkit.py.
+# This is the full closure of the four packages upstream asks for (see deps.PACKAGES).
+Pillow
+UnityPy
+rg-converters>=3.0.0
+cricodecs>=1.2.0
+# UnityPy's own requirements
+# tpk_ar is pure Python but only published as an sdist, so it is exempt from --only-binary
+--no-binary tpk_ar
+tpk_ar
+lz4
+brotli
+texture2ddecoder>=1.0.5
+etcpak
+astc-encoder-py>=0.1.12
+fsspec
+attrs
+# etcpak / astc-encoder-py
+archspec>=0.2
+# ffmpeg, as a prebuilt binary inside a wheel (the desktop equivalent of the Android libs)
+imageio-ffmpeg

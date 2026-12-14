@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/rendering.dart';
@@ -1290,6 +1291,126 @@ class MSoftSelector extends StatelessWidget {
 // ---- inputs ----------------------------------------------------------------
 
 /// File name (or "-") with a Choose button and an optional clear button.
+/// A [FileImage] that is a different image when the file's contents change, not
+/// only its path: the file picker may copy another image to the same cache
+/// path, and Flutter would otherwise keep showing the old one.
+class _StampedFileImage extends FileImage {
+  const _StampedFileImage(super.file, this.stamp);
+
+  final int stamp;
+
+  @override
+  bool operator ==(Object other) =>
+      super == other && other is _StampedFileImage && other.stamp == stamp;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, stamp);
+}
+
+/// A square preview of the image at [path] that grows out of its pane when a
+/// file is chosen (the pane expands with it) and folds back when it is cleared.
+/// Place it directly under the file row, in the same column, so a collapsed
+/// preview leaves no gap.
+class MImagePreview extends StatefulWidget {
+  const MImagePreview({super.key, required this.path});
+
+  final String path;
+
+  @override
+  State<MImagePreview> createState() => _MImagePreviewState();
+}
+
+class _MImagePreviewState extends State<MImagePreview> {
+  /// The last chosen path, kept while folding away so the image does not
+  /// vanish before the pane has finished shrinking.
+  String _shown = '';
+  int _stamp = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _remember();
+  }
+
+  @override
+  void didUpdateWidget(MImagePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _remember();
+  }
+
+  void _remember() {
+    final path = widget.path.trim();
+    if (path.isEmpty) return;
+    _shown = path;
+    try {
+      final file = File(path);
+      _stamp = Object.hash(file.lastModifiedSync(), file.lengthSync());
+    } on FileSystemException {
+      _stamp = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = widget.path.trim().isNotEmpty;
+    final scheme = Theme.of(context).colorScheme;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: visible ? 1 : 0),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      child: _shown.isEmpty
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AnimatedSwitcher(
+                        duration: duration,
+                        child: Image(
+                          key: ValueKey<String>('$_shown:$_stamp'),
+                          image: ResizeImage(
+                            _StampedFileImage(File(_shown), _stamp),
+                            width: 600,
+                          ),
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          filterQuality: FilterQuality.medium,
+                          errorBuilder: (context, error, stackTrace) => ColoredBox(
+                            color: scheme.surfaceContainerHighest,
+                            child: Center(
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      builder: (context, t, child) => ClipRect(
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: t,
+          child: Opacity(opacity: t, child: child),
+        ),
+      ),
+    );
+  }
+}
+
 class MFileRow extends StatelessWidget {
   const MFileRow({
     super.key,

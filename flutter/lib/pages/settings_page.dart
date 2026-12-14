@@ -5,9 +5,11 @@ import '../app/app_controller.dart';
 import '../app/app_info.dart';
 import '../app/app_settings.dart';
 import '../app/popups.dart';
+import '../app/shell_parts.dart';
+import '../bridge/bridge_client.dart' show BackendKind, backendKindForPlatform;
 import '../glass/glass.dart';
+import '../widgets/confetti_tap.dart';
 import '../widgets/m_kit.dart';
-import 'licenses_page.dart';
 
 /// Preset seed colors; the first entry restores the default scheme.
 const List<(int, String)> _seedPresets = <(int, String)>[
@@ -31,12 +33,14 @@ class SettingsPage extends StatefulWidget {
     required this.settings,
     required this.scroll,
     required this.bottomPad,
+    required this.onOpenLicenses,
   });
 
   final HyoshiController controller;
   final AppSettings settings;
   final ScrollController scroll;
   final double bottomPad;
+  final VoidCallback onOpenLicenses;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -68,7 +72,7 @@ class _SettingsPageState extends State<SettingsPage> {
           mainAxisSize: MainAxisSize.min,
           spacing: 12,
           children: <Widget>[
-            const AppIconBadge(size: 64),
+            ConfettiTap(onBurst: c.tick, child: const AppIconBadge(size: 64)),
             Text(
               'Hyoshi $kAppVersion',
               textAlign: TextAlign.center,
@@ -132,7 +136,11 @@ class _SettingsPageState extends State<SettingsPage> {
                               onSelect: (i) => s.themeMode = i,
                             )
                           : MSegmented(
-                              options: const <String>['System', 'Light', 'Dark'],
+                              options: const <String>[
+                                'System',
+                                'Light',
+                                'Dark',
+                              ],
                               selected: s.themeMode,
                               onSelect: (i) => s.themeMode = i,
                             ),
@@ -187,7 +195,9 @@ class _SettingsPageState extends State<SettingsPage> {
               selected: s.fontChoice,
               onSelect: (i) => s.fontChoice = i,
             ),
-            if (!s.liquid)
+            // The sidebar layout has no tab bar.
+            if (!s.liquid &&
+                MediaQuery.sizeOf(context).width < kDesktopUiBreakpoint)
               MSwitchRow(
                 key: const ValueKey<String>('glass-bar'),
                 title: 'Liquid glass tab bar',
@@ -196,13 +206,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 value: s.glassBar,
                 onChanged: (v) => s.glassBar = v,
               ),
-            MSwitchRow(
-              title: 'Haptics',
-              summary: 'Vibrate on taps, switches and tab changes',
-              icon: Icons.vibration,
-              value: s.haptics,
-              onChanged: (v) => s.haptics = v,
-            ),
+            // Computers have nothing to vibrate. This follows the backend, so
+            // a wide Android tablet keeps the switch.
+            if (backendKindForPlatform() != BackendKind.desktop)
+              MSwitchRow(
+                title: 'Haptics',
+                summary: 'Vibrate on taps, switches and tab changes',
+                icon: Icons.vibration,
+                value: s.haptics,
+                onChanged: (v) => s.haptics = v,
+              ),
           ],
         ),
         MSection(
@@ -285,11 +298,7 @@ class _SettingsPageState extends State<SettingsPage> {
               title: 'Open-source licenses',
               summary: 'Libraries, fonts and bundled code this app uses',
               icon: Icons.description_outlined,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const LicensesPage(),
-                ),
-              ),
+              onTap: widget.onOpenLicenses,
             ),
           ],
         ),
@@ -561,7 +570,12 @@ class _GradientRowState extends State<_GradientRow> {
         const MHint('Direction'),
         HyoshiGlassMode.of(context)
             ? MSoftSelector(
-                labels: const <String>['Down', 'Down right', 'Right', 'Up right'],
+                labels: const <String>[
+                  'Down',
+                  'Down right',
+                  'Right',
+                  'Up right',
+                ],
                 icons: const <IconData>[
                   Icons.arrow_downward,
                   Icons.south_east,

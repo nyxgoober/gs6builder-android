@@ -23,6 +23,8 @@ dependencies:
   url_launcher: ^6.3.1
 
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
 
 flutter:
@@ -32,6 +34,10 @@ flutter:
     # LGPL-3.0 text for the Mornye-derived files; shown on the Licenses page.
     - third_party/mornye/LICENSE
     - third_party/mornye/COPYING
+    # SIL OFL 1.1 text for the Inter and Intern fonts.
+    - third_party/fonts/OFL.txt
+    # Texts of the bundled Python packages, CPython, Chaquopy and FFmpeg.
+    - third_party/python/licenses.json
   fonts:
     - family: Inter
       fonts:

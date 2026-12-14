@@ -1,43 +1,39 @@
 # hyoshi-core
 
 The platform-independent core of Hyoshi. UIs never import upstream modules or
-invoke FFmpeg directly — they go through this package.
-
-## What is here
+invoke FFmpeg directly; they call `hyoshi.service.Service` through `hyoshi.bridge.Bridge`.
 
 | Module | Role |
 |---|---|
-| `hyoshi/bridge.py` | JSON-lines RPC dispatcher with progress events; transport-agnostic |
-| `hyoshi/ffmpeg.py` | `FfmpegRunner` seam — `SubprocessRunner` now, PyAV later (iOS) |
+| `hyoshi/service.py` | The methods a UI can call (`init`, `new_project`, `check_chart`, `build_zip`, `compile_chart`, `import_zip`, `import_level`, ...) and the scratch directories |
+| `hyoshi/bridge.py` | JSON-lines RPC dispatcher with progress events; transport-agnostic, public methods only |
+| `hyoshi/server.py` | Desktop transport: the protocol over stdin/stdout (`python -m hyoshi`) |
+| `hyoshi/android.py` | Android transport: called from Kotlin through Chaquopy |
+| `hyoshi/ffmpeg.py` | ffmpeg discovery and the `FfmpegRunner` seam |
+| `gs6_api.py` | Headless port of upstream `main.py` |
+| `shims/fmod_toolkit.py` | Stand-in for UnityPy's unneeded `fmod_toolkit` |
+| `upstream/` | Synced, git-ignored: upstream modules and the base bundles |
 
-## What is not here yet
+## Run it from source
 
-`gs6_api.py` and the upstream modules (`charts.py`, `encode.py`,
-`untitledcharts.py`, `ccarchive.py`, `deps.py`) still live in
-`app/src/main/python/`, and `sync.sh` still copies them there for the Android
-build. Moving them into this package is the next step; until then, a UI can
-construct a `Bridge` with the existing `gs6_api` module:
-
-```python
-import gs6_api
-from hyoshi.bridge import Bridge
-
-bridge = Bridge(gs6_api, on_event=lambda event: print(json.dumps(event)))
-response = bridge.handle(
-    json.dumps({"id": 1, "method": "new_project", "params": []})
-)
+```sh
+./sync.sh                                   # once: fills core/upstream/
+python -m pip install --only-binary=:all: --no-deps -r core/requirements/desktop.txt
+cd core && python -m pytest                 # includes a real chart compile
 ```
 
-Methods with a `log` parameter (`compile_chart`, `import_level`) automatically
-receive a progress callback, so callers no longer need Chaquopy's
-`Consumer<String>` shim.
+Talk to it by hand:
 
-## Runner setup
-
-```python
-from hyoshi.ffmpeg import SubprocessRunner, set_runner
-
-set_runner(SubprocessRunner(ffmpeg="/path/to/ffmpeg"))
+```sh
+cd core && printf '%s\n' '{"id":1,"method":"init"}' '{"id":2,"method":"new_project"}' | python -m hyoshi
 ```
 
-See `docs/ARCHITECTURE.md` for the full fork plan.
+`init` needs no arguments on desktop: ffmpeg comes from `HYOSHI_FFMPEG`, the `imageio-ffmpeg`
+wheel or `PATH`; the bases from `HYOSHI_BASES` or `upstream/bases`; scratch files go to
+`HYOSHI_DATA_DIR` or the per-user data folder.
+
+Methods with a `log` parameter (`compile_chart`, `import_level`) stream progress events
+(`{"id": n, "progress": "..."}`) before their result. Output files are written to the scratch
+folder returned by the `build_zip` / `compile_chart` results; moving them is the host's job.
+
+See `docs/ARCHITECTURE.md` for how the hosts use it.

@@ -1,0 +1,7 @@
+# Installed by Chaquopy at build time (flutter/android_overlay/apply.py copies this next to
+# the app module). Pillow comes from Chaquopy's own package repository; every native
+# package below comes from the wheels that CI builds for Android (android-wheels.yml).
+Pillow
+UnityPy
+rg-converters>=3.0.0
+cricodecs>=1.2.0

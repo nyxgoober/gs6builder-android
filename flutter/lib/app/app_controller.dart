@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../bridge/bridge_client.dart';
+import '../bridge/output_sink.dart';
 import 'app_info.dart';
 import 'app_settings.dart';
 import 'update_checker.dart';
@@ -63,11 +64,15 @@ abstract interface class HyoshiDialogs {
 
 /// UI state and actions. Knows nothing about widgets or Python.
 class HyoshiController extends ChangeNotifier {
-  HyoshiController(this.bridge, this.settings) {
+  HyoshiController(this.bridge, this.settings, {this.output}) {
     _progressSub = bridge.progress.listen(_onProgress);
   }
 
   final BridgeClient bridge;
+
+  /// Moves finished files to the chosen folder. Null = leave them where Python
+  /// wrote them (UI-only builds).
+  final OutputSink? output;
   final AppSettings settings;
   HyoshiDialogs? dialogs;
   StreamSubscription<String>? _progressSub;
@@ -75,6 +80,9 @@ class HyoshiController extends ChangeNotifier {
   Map<String, dynamic> project = <String, dynamic>{};
   bool busy = false;
   bool ready = false;
+
+  /// Why the Python core did not start, if it did not.
+  String? startupError;
   String status = '';
   bool checkingUpdate = false;
 
@@ -83,8 +91,14 @@ class HyoshiController extends ChangeNotifier {
   String importUrl = '';
 
   Future<void> start() async {
+    try {
+      await bridge.start();
+      ready = true;
+    } catch (e) {
+      startupError = '$e';
+      status = 'Setup failed';
+    }
     await loadNewProject();
-    ready = true;
     notifyListeners();
   }
 
@@ -421,6 +435,16 @@ class HyoshiController extends ChangeNotifier {
       ) ??
       Future<void>.value();
 
+  /// Moves Python's output files to the chosen folder; returns where each
+  /// one ended up.
+  Future<List<String>> _save(List<String> files) async {
+    final sink = output;
+    if (sink == null) return files;
+    return <String>[
+      for (final file in files) await sink.save(file, settings.outputDir),
+    ];
+  }
+
   String _savedText(List<String> files, {String? identifier}) =>
       'Saved:\n${files.join('\n')}'
       '${identifier == null ? '' : '\n\nIdentifier (keep it to update this chart later):\n$identifier'}';
@@ -428,37 +452,43 @@ class HyoshiController extends ChangeNotifier {
   Future<void> buildZip() async {
     final res = await _run<Map<dynamic, dynamic>>('Building project zip…', () async {
       return jsonDecode(
-        await bridge.call('build_zip', <Object?>[jsonEncode(project)]),
+        await bridge.call('build_zip', <Object?>[project]),
       ) as Map;
     });
     if (res == null) return;
     final errors = _errors(res);
     if (errors.isNotEmpty) return _showErrors(errors);
-    await dialogs?.info(body: _savedText(<String>['${res['path']}']));
+    final saved = await _run<List<String>>(
+      'Saving…',
+      () => _save(<String>['${res['path']}']),
+    );
+    if (saved != null) await dialogs?.info(body: _savedText(saved));
   }
 
   Future<void> compile({required bool alsoZip}) async {
     final out = await _run<({List<String> errors, String text})>('Compiling…', () async {
       final r = jsonDecode(
-        await bridge.call('compile_chart', <Object?>[jsonEncode(project)]),
+        await bridge.call('compile_chart', <Object?>[project]),
       ) as Map;
       final errors = _errors(r);
       if (errors.isNotEmpty) return (errors: errors, text: '');
       final parts = <String>[
         _savedText(
-          ((r['outputs'] as List<dynamic>?) ?? const <dynamic>[])
-              .map((e) => '$e')
-              .toList(),
+          await _save(
+            ((r['outputs'] as List<dynamic>?) ?? const <dynamic>[])
+                .map((e) => '$e')
+                .toList(),
+          ),
           identifier: '${r['identifier'] ?? str('identifier')}',
         ),
       ];
       if (alsoZip) {
         final z = jsonDecode(
-          await bridge.call('build_zip', <Object?>[jsonEncode(project)]),
+          await bridge.call('build_zip', <Object?>[project]),
         ) as Map;
         final zipErrors = _errors(z);
         if (zipErrors.isNotEmpty) return (errors: zipErrors, text: '');
-        parts.add(_savedText(<String>['${z['path']}']));
+        parts.add(_savedText(await _save(<String>['${z['path']}'])));
       }
       return (errors: <String>[], text: parts.join('\n\n'));
     });
@@ -473,7 +503,11 @@ class HyoshiController extends ChangeNotifier {
   /// The Compile button: explains what's missing, or opens the compile sheet.
   Future<void> onCompilePressed() async {
     if (!ready) {
-      await dialogs?.info(body: 'Still starting up, give it a few seconds.');
+      await dialogs?.info(
+        body: startupError == null
+            ? 'Still starting up, give it a few seconds.'
+            : 'The Python core did not start:\n\n$startupError',
+      );
       return;
     }
     final why = missingFields();
@@ -576,6 +610,8 @@ class HyoshiController extends ChangeNotifier {
 
   static String describeOutputFolder(String dir) {
     if (dir.trim().isEmpty) return 'Downloads/GS6Charts';
+    // Desktop folders are plain paths; only Android has storage-framework URIs.
+    if (!dir.startsWith('content:')) return dir;
     final tail = Uri.decodeFull(dir).split('tree/').last;
     final name = tail.replaceFirst(RegExp(r'^[^:/]*:'), '');
     return name.isEmpty ? 'Selected folder' : name;
@@ -585,6 +621,7 @@ class HyoshiController extends ChangeNotifier {
     try {
       final uri = await FilePicker.pickDirectory();
       if (uri == null) return;
+      await output?.grantFolder(uri.toString(), settings.outputDir);
       settings.outputDir = uri.toString();
       await dialogs?.info(
         body: 'Charts and zips will be saved to '
@@ -595,7 +632,11 @@ class HyoshiController extends ChangeNotifier {
     }
   }
 
-  void resetOutputFolder() => settings.outputDir = '';
+  void resetOutputFolder() {
+    final previous = settings.outputDir;
+    settings.outputDir = '';
+    if (previous.isNotEmpty) unawaited(output?.releaseFolder(previous));
+  }
 
   // ---- updates ----------------------------------------------------------
 

@@ -9,13 +9,20 @@ description = "Headless chart-building core for Hyoshi (GridlessSekai6 custom ch
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "AGPL-3.0-only" }
+# Same set as requirements/desktop.txt, minus the pins that only matter for the bundle.
 dependencies = [
     "Pillow",
-    "UnityPy==1.24.2",  # upstream encode.py relies on ObjectReader.stripped
-    "rg-converters>=2.2.2",
+    "UnityPy",
+    "rg-converters>=3.0.0",
     "cricodecs>=1.2.0",
 ]
+
+[tool.setuptools]
+py-modules = ["gs6_api"]
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["hyoshi*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

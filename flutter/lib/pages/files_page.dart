@@ -29,10 +29,18 @@ class FilesPage extends StatelessWidget {
           rows: <Widget>[
             MPad(
               children: <Widget>[
-                MFileRow(
-                  label: 'Jacket (image)*',
-                  path: c.str('jacket'),
-                  onPick: () => c.pick(FileType.image, (p) => c.set('jacket', p)),
+                // One child, so a folded preview adds no gap to the pane.
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    MFileRow(
+                      label: 'Jacket (image)*',
+                      path: c.str('jacket'),
+                      onPick: () =>
+                          c.pick(FileType.image, (p) => c.set('jacket', p)),
+                    ),
+                    MImagePreview(path: c.str('jacket')),
+                  ],
                 ),
                 MFileRow(
                   label: 'Audio track*',

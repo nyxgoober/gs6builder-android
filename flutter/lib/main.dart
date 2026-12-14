@@ -7,12 +7,30 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app_controller.dart';
 import 'app/app_settings.dart';
 import 'app/hyoshi_app.dart';
+import 'app/python_licenses.dart';
 import 'bridge/bridge_client.dart';
+import 'bridge/channel_host.dart';
+import 'bridge/output_sink.dart';
+import 'bridge/stdio_bridge_client.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await LiquidGlassWidgets.initialize();
+
+  // The bundled fonts. Flutter does not collect licenses for app assets.
+  LicenseRegistry.addLicense(() async* {
+    final ofl = await rootBundle.loadString('third_party/fonts/OFL.txt');
+    for (final (name, copyright) in const <(String, String)>[
+      ('Inter (font)', 'Copyright 2016 The Inter Project Authors'),
+      (
+        'Intern (font)',
+        'Copyright 2016 The Inter Project Authors. Copyright 2026 Luke.',
+      ),
+    ]) {
+      yield LicenseEntryWithLineBreaks(<String>[name], '$copyright\n\n$ofl');
+    }
+  });
 
   // Shows the Mornye-derived files' license on the Licenses page.
   LicenseRegistry.addLicense(() async* {
@@ -29,15 +47,31 @@ Future<void> main() async {
     );
   });
 
+  registerPythonLicenses();
+
   final settings = await AppSettings.load();
   // Backend follows the platform, not the window size: a tablet with the
-  // desktop sidebar still gets the mobile backend. Both are stubbed for now.
-  final backend = backendKindForPlatform();
-  final bridge = switch (backend) {
-    BackendKind.desktop => MemoryBridgeClient(),
-    BackendKind.mobile => MemoryBridgeClient(),
-  };
-  final controller = HyoshiController(bridge, settings);
+  // desktop sidebar still gets the mobile backend. Desktop runs a Python child
+  // process; Android runs Python in-process through Chaquopy.
+  // `--dart-define=HYOSHI_BRIDGE=memory` swaps in a stub for UI-only work.
+  const stub = String.fromEnvironment('HYOSHI_BRIDGE') == 'memory';
+  final BridgeClient bridge;
+  final OutputSink? output;
+  if (stub) {
+    bridge = MemoryBridgeClient();
+    output = null;
+  } else {
+    switch (backendKindForPlatform()) {
+      case BackendKind.desktop:
+        bridge = StdioBridgeClient();
+        output = DirectoryOutputSink();
+      case BackendKind.mobile:
+        final host = ChannelHost();
+        bridge = host;
+        output = host;
+    }
+  }
+  final controller = HyoshiController(bridge, settings, output: output);
   await controller.start();
 
   runApp(
