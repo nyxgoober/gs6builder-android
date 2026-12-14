@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/bridge_client.dart' show BackendKind, backendKindForPlatform;
 import '../glass/glass.dart';
+import '../pages/convert_page.dart';
 import '../pages/files_page.dart';
 import '../pages/licenses_page.dart';
 import '../pages/metadata_page.dart';
@@ -44,7 +45,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
   /// move stops the page — and with it the selected tab — snapping back.
   final GlobalKey _pagerKey = GlobalKey(debugLabel: 'HyoshiShellPager');
   final List<ScrollController> _scrolls = List<ScrollController>.generate(
-    3,
+    4,
     (_) => ScrollController(),
   );
   int _page = 0;
@@ -168,7 +169,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
     final page = index - 1;
     if (page == _page) {
       // Tapping Settings again returns from Licenses.
-      if (page == 2 && _licensesOpen) {
+      if (page == 3 && _licensesOpen) {
         c.tick();
         setState(() {
           _licensesOpen = false;
@@ -273,7 +274,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
           ),
           // The system back button steps out of Licenses before leaving.
           child: PopScope<Object?>(
-            canPop: _page != 2 || !_licensesOpen,
+            canPop: _page != 3 || !_licensesOpen,
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) _licensesBack();
             },
@@ -314,6 +315,13 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
           ),
         ),
         _KeepAlive(
+          child: ConvertPage(
+            controller: c,
+            scroll: _scrolls[2],
+            bottomPad: bottomPad,
+          ),
+        ),
+        _KeepAlive(
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
@@ -324,7 +332,7 @@ class _HyoshiShellState extends State<HyoshiShell> implements HyoshiDialogs {
                 child: SettingsPage(
                   controller: c,
                   settings: s,
-                  scroll: _scrolls[2],
+                  scroll: _scrolls[3],
                   bottomPad: bottomPad,
                   onOpenLicenses: () => setState(() => _licensesOpen = true),
                 ),

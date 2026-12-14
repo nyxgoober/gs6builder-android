@@ -21,6 +21,7 @@ const List<IconData> kTabIcons = <IconData>[
   Icons.file_download_outlined,
   Icons.folder_outlined,
   Icons.edit_outlined,
+  Icons.swap_horiz_outlined,
   Icons.settings_outlined,
 ];
 

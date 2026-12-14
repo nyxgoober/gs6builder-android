@@ -8,7 +8,8 @@ the state it should not (where scratch files go).
 Methods the UI calls, in the order a session uses them:
 
 ``init`` → ``new_project`` / ``new_uuid`` → ``check_chart`` → ``build_zip`` /
-``compile_chart``; ``import_zip`` / ``import_level`` fill a project from elsewhere.
+``compile_chart``; ``convert_chart`` converts a single chart; ``import_zip`` /
+``import_level`` fill a project from elsewhere.
 
 Output files are written to a scratch directory (``outputs``). Moving them to the folder the
 user chose is the host's job, because only the host can write there (Android's
@@ -29,6 +30,10 @@ from .ffmpeg import SubprocessRunner, find_ffmpeg, set_runner
 _paths.ensure()
 
 import gs6_api as api  # noqa: E402 - needs the paths above
+
+from . import upstream_fixes  # noqa: E402
+
+upstream_fixes.apply()
 
 Log = Callable[[str], None]
 
@@ -119,6 +124,21 @@ class Service:
     def check_chart(self, path: str, lenient: bool = False) -> dict:
         self._need_init()
         return api.check_chart(path, bool(lenient))
+
+    def convert_chart(self, path: str, format_id: str, lenient: bool = False) -> dict:
+        """Convert one chart. ``{'status': 'ok', 'path'}``, or as :meth:`check_chart` fails."""
+        self._need_init()
+        ext = upstream_fixes.EXPORT_FORMATS.get(format_id)
+        if ext is None:
+            raise ValueError(f"unknown output format: {format_id}")
+        res = api.check_chart(path, bool(lenient))
+        if res["status"] != "ok":
+            return res
+        name = os.path.basename(path)
+        stem = name[: -len(api.charts.chart_ext(path))] or "chart"
+        dst = os.path.join(self.out_dir, stem + ext)
+        api.export_chart(path, format_id, dst, bool(lenient))
+        return {"status": "ok", "path": dst}
 
     # ---------------------------------------------------------------- outputs
     def build_zip(self, project: Any) -> dict:

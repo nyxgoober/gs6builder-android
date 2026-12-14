@@ -148,6 +148,16 @@ def check_chart(path: str, lenient: bool = False) -> dict:
         return {"status": "error", "message": str(e)}
 
 
+def export_chart(path: str, format_id: str, dst: str, lenient: bool = False) -> None:
+    """Write the chart in another format; whatever that format cannot hold is lost."""
+    import rg_converters.format
+
+    score = charts.load_score(path, strict=not lenient)
+    data, _ = rg_converters.format.get(format_id).dumps(score)
+    with open(dst, "wb") as f:
+        f.write(data.encode("utf-8") if isinstance(data, str) else data)
+
+
 # ---------------------------------------------------------------- validate / collect
 def collect(p: dict) -> dict:
     """Validate a project. Returns {'errors': [...]} or {'errors': [], 'data': {...}}."""

@@ -5,11 +5,12 @@ invoke FFmpeg directly; they call `hyoshi.service.Service` through `hyoshi.bridg
 
 | Module | Role |
 |---|---|
-| `hyoshi/service.py` | The methods a UI can call (`init`, `new_project`, `check_chart`, `build_zip`, `compile_chart`, `import_zip`, `import_level`, ...) and the scratch directories |
+| `hyoshi/service.py` | The methods a UI can call (`init`, `new_project`, `check_chart`, `convert_chart`, `build_zip`, `compile_chart`, `import_zip`, `import_level`, ...) and the scratch directories |
 | `hyoshi/bridge.py` | JSON-lines RPC dispatcher with progress events; transport-agnostic, public methods only |
 | `hyoshi/server.py` | Desktop transport: the protocol over stdin/stdout (`python -m hyoshi`) |
 | `hyoshi/android.py` | Android transport: called from Kotlin through Chaquopy |
 | `hyoshi/ffmpeg.py` | ffmpeg discovery and the `FfmpegRunner` seam |
+| `hyoshi/upstream_fixes.py` | Extra chart formats layered over upstream (adapted from SekaiPy) |
 | `gs6_api.py` | Headless port of upstream `main.py` |
 | `shims/fmod_toolkit.py` | Stand-in for UnityPy's unneeded `fmod_toolkit` |
 | `upstream/` | Synced, git-ignored: upstream modules and the base bundles |

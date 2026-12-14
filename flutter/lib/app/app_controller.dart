@@ -12,11 +12,12 @@ import 'app_info.dart';
 import 'app_settings.dart';
 import 'update_checker.dart';
 
-/// Tab order: Import is an action (opens a sheet), the other three are pages.
+/// Tab order: Import is an action (opens a sheet), the other four are pages.
 const List<String> kTabLabels = <String>[
   'Import',
   'Files',
   'Metadata',
+  'Convert',
   'Settings',
 ];
 
@@ -39,6 +40,28 @@ const List<String> kVocalTypes = <String>[
   'sekai',
   'original_song',
   'another_vocal',
+];
+
+/// Converter outputs: the labels shown and, in the same order, the ids Python takes.
+const List<String> kExportLabels = <String>[
+  'SUS',
+  'USC',
+  'MikuMikuWorld (.mmws)',
+  'MMW for Chart Cyanvas (.ccmmws)',
+  'MMW for UntitledCharts (.unchmmws)',
+  'Next SEKAI LevelData',
+  'Chart Cyanvas LevelData',
+  'UntitledSekai LevelData',
+];
+const List<String> kExportIds = <String>[
+  'sus',
+  'usc',
+  'mmws',
+  'ccmmws',
+  'unchmmws',
+  'next_sekai',
+  'chart_cyanvas',
+  'untitled_sekai',
 ];
 
 const int kMaxCharts = 6;
@@ -89,6 +112,10 @@ class HyoshiController extends ChangeNotifier {
   // Import sheet state lives here so it survives closing the sheet.
   int importKind = 0;
   String importUrl = '';
+
+  // Converter page state; separate from the project.
+  String convertPath = '';
+  int convertFormat = 0;
 
   Future<void> start() async {
     try {
@@ -359,6 +386,59 @@ class HyoshiController extends ChangeNotifier {
         confirmText: 'Continue',
       );
       if (go == true) await checkChart(row, lenient: true);
+    }
+  }
+
+  // ---- converter --------------------------------------------------------
+
+  Future<void> pickConvertChart() => pick(FileType.any, (path) {
+    convertPath = path;
+    notifyListeners();
+  });
+
+  void setConvertFormat(int index) {
+    convertFormat = index;
+    notifyListeners();
+  }
+
+  Future<void> convertChart({bool lenient = false}) async {
+    final res = await _run<Map<dynamic, dynamic>>('Converting…', () async {
+      final r = jsonDecode(
+        await bridge.call('convert_chart', <Object?>[
+          convertPath,
+          kExportIds[convertFormat],
+          lenient,
+        ]),
+      ) as Map;
+      if (r['status'] == 'ok') {
+        r['saved'] = await _save(<String>['${r['path']}']);
+      }
+      return r;
+    });
+    if (res == null) return;
+    switch (res['status']) {
+      case 'ok':
+        await dialogs?.info(
+          body: _savedText((res['saved'] as List<dynamic>).cast<String>()),
+        );
+      case 'unsupported':
+        final features =
+            ((res['features'] as List<dynamic>?) ?? const <dynamic>[])
+                .take(20)
+                .map((f) => '• $f')
+                .join('\n');
+        final go = await dialogs?.confirm(
+          title: 'Unsupported chart features',
+          body: 'This chart uses features the converter does not support:\n\n'
+              '$features\n\nContinue anyway? Unsupported parts are skipped or '
+              'replaced with the closest equivalent.',
+          confirmText: 'Continue',
+        );
+        if (go == true) await convertChart(lenient: true);
+      default:
+        await dialogs?.info(
+          body: '${res['message'] ?? 'Could not read this chart.'}',
+        );
     }
   }
 

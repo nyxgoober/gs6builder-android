@@ -19,6 +19,7 @@ const List<IconData> _selectedIcons = <IconData>[
   Icons.file_download,
   Icons.folder,
   Icons.edit,
+  Icons.swap_horiz,
   Icons.settings,
 ];
 
@@ -242,9 +243,10 @@ class _Sidebar extends StatelessWidget {
           item(0),
           item(1),
           item(2),
+          item(3),
           const Spacer(),
           if (liquid) Divider(height: 16, color: scheme.outlineVariant),
-          item(3),
+          item(4),
           const SizedBox(height: 12),
         ],
       ),

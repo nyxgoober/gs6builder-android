@@ -97,8 +97,9 @@ class FilesPage extends StatelessWidget {
             const MPad(
               children: <Widget>[
                 MHint(
-                  'Formats: .sus, .usc, Next SEKAI / Chart Cyanvas LevelData '
-                  '(.json, .json.gz, .nsld). Combo is automatic.',
+                  'Formats: .sus, .usc, .mmws, .ccmmws, .unchmmws, .pjsk, '
+                  '.bdon, Next SEKAI / Chart Cyanvas LevelData (.json, '
+                  '.json.gz, .nsld, .gz). Combo is automatic.',
                 ),
               ],
             ),

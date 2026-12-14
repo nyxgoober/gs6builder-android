@@ -23,7 +23,8 @@ callback on Android and a plain function call in tests. No UI code imports Pytho
 1. **Upstream is read-only.** `sync.sh` pulls `charts.py`, `encode.py`,
    `untitledcharts.py`, `ccarchive.py`, `deps.py` and the base bundles unmodified into
    `core/upstream/`. Changes needed for a new platform belong in `gs6_api.py`,
-   `hyoshi/service.py` or the host.
+   `hyoshi/service.py` or the host; extra chart formats are layered on at import time by
+   `hyoshi/upstream_fixes.py`.
 2. **One headless API.** `hyoshi.service.Service` is the only entry point for UI actions; it
    owns the working directories and decides things a UI should not (for example that
    compiles always include the iOS bundles). `Bridge` adds progress events and structured
@@ -38,7 +39,7 @@ callback on Android and a plain function call in tests. No UI code imports Pytho
 
 | Path | What |
 |---|---|
-| `core/hyoshi/` | `bridge` (protocol), `service` (the methods), `server` (stdio loop), `android` (Chaquopy entry), `ffmpeg` (discovery + runner seam) |
+| `core/hyoshi/` | `bridge` (protocol), `service` (the methods), `server` (stdio loop), `android` (Chaquopy entry), `ffmpeg` (discovery + runner seam), `upstream_fixes` (extra chart formats) |
 | `core/gs6_api.py` | Headless port of the upstream `main.py` |
 | `core/shims/fmod_toolkit.py` | Stand-in for UnityPy's unneeded `fmod_toolkit` dependency (all platforms) |
 | `core/requirements/` | `desktop.txt` (full wheel closure) and `android.txt` (what Chaquopy installs) |
@@ -76,7 +77,7 @@ Environment overrides read by the desktop core: `HYOSHI_PYTHON`, `HYOSHI_CORE` (
 |---|---|---|
 | 1 | Python core: bridge + runner seam | Done |
 | 2 | `gs6_api.py` + upstream modules in `core/`, `sync.sh` updated | Done |
-| 3 | Flutter mobile shell: glass nav, Files/Metadata/Import/Settings pages | Done |
+| 3 | Flutter mobile shell: glass nav, Files/Metadata/Convert/Import/Settings pages | Done |
 | 4 | Wire bridge: desktop stdio, Android Chaquopy | Done (Android untested on a device) |
 | 5 | Progress sheet, validation UI, import, about page | Todo |
 | 6 | CI/packaging for desktop + Android; iOS gated on wheels + PyAV runner | Desktop and Android done; release/signing workflow todo |

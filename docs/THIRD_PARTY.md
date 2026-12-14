@@ -69,3 +69,8 @@ AGPL-3.0. The Android wheels are built from the PyPI source distributions by
 `.github/workflows/android-wheels.yml`, which is the corresponding build recipe.
 
 *This is a summary, not legal advice.*
+
+## SekaiPy
+
+The extra chart inputs and the converter are adapted from
+[SekaiPy](https://github.com/mochiijun-zip/SekaiPy) by mochiijun-zip (AGPL-3.0).

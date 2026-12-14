@@ -134,6 +134,35 @@ def test_compile_makes_android_and_ios_bundles_with_progress(tmp_path, media):
     assert any(e["progress"].startswith("ffmpeg wav:") for e in events)
 
 
+@needs_ffmpeg
+def test_convert_chart_round_trips_the_new_formats(service, media):
+    for fmt in ("mmws", "ccmmws", "unchmmws"):
+        out = service.convert_chart(media["chart"], fmt)
+        assert out["status"] == "ok" and out["path"].endswith("master." + fmt), out
+        assert service.check_chart(out["path"])["combo"] == 4
+
+
+@needs_ffmpeg
+def test_convert_chart_writes_every_output_format(service, media):
+    from hyoshi.upstream_fixes import EXPORT_FORMATS
+
+    for fmt, ext in EXPORT_FORMATS.items():
+        out = service.convert_chart(media["chart"], fmt)
+        assert out["path"].endswith(ext) and os.path.getsize(out["path"]) > 0
+
+
+@needs_ffmpeg
+def test_an_mmws_chart_compiles_with_an_alt_vocal_jacket(service, media):
+    p = filled_project(service, media)
+    p["charts"][0]["path"] = service.convert_chart(media["chart"], "mmws")["path"]
+    p["default_vocal_name"] = "d"
+    p["alt_vocals"] = [{"name": "n", "vocals": "v", "vocal_type": "sekai",
+                        "audio": media["track"], "preview": media["track_pre"],
+                        "jacket": media["jacket"]}]
+    res = service.compile_chart(p, log=lambda _m: None)
+    assert res["errors"] == [], res
+
+
 def test_compile_jacket_with_an_extra_image(tmp_path, monkeypatch):
     """Takes upstream's object-copy path, which depends on UnityPy internals."""
     import encode
