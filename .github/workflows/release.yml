@@ -1,0 +1,329 @@
+name: Release
+
+# Published builds: one signed, attested Android APK, optionally published as a GitHub Release.
+# This is the v4 counterpart of main's build-app.yml, wired to the Flutter app and the Python
+# core instead of the old Kotlin app. Unsigned development artifacts (Android, Windows, Linux)
+# are built by build.yml.
+#
+# The build steps are shared with build.yml through .github/actions/android-prepare,
+# desktop-prepare and flutter-build. Only versioning, signing, attestation and packaging are
+# release-specific.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Create a GitHub Release?'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      prerelease:
+        description: 'Mark as Pre-release?'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      version:
+        description: 'Version (tag), e.g. v4.0.0'
+        required: true
+        default: 'v4.0.0'
+        type: string
+      bump_version_code:
+        description: 'Increment versionCode? (leave false for non-major/patch builds)'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      note:
+        description: 'Release notes'
+        required: true
+        default: 'Initial release'
+        type: string
+
+jobs:
+  wheels:
+    name: Android wheels
+    uses: ./.github/workflows/android-wheels.yml
+
+  android:
+    name: android
+    needs: wheels
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Shared with build.yml: toolchains, sync.sh, Chaquopy overlay, wheels. Only the
+      # version, signing and packaging steps below are release-specific.
+      - name: Prepare the build
+        uses: ./.github/actions/android-prepare
+
+      # One version, three places: the APK manifest (from pubspec), the desktop bundles (also
+      # pubspec), and the in-app version/update check (kAppVersion). Flutter's --build-name /
+      # --build-number only cover the manifest, so patch the sources first.
+      - name: Set app version from workflow input
+        uses: ./.github/actions/set-version
+        with:
+          version: ${{ github.event.inputs.version }}
+          bump_version_code: ${{ github.event.inputs.bump_version_code }}
+          build_number: ${{ github.run_number }}
+
+      - name: Fetch dependencies
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "${{ github.workspace }}/release.keystore"
+
+      # The generated Flutter template signs release builds with the debug key. Swap in a
+      # keystore-backed signing config, read from the environment so nothing lands on disk.
+      - name: Configure release signing
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("flutter/android/app/build.gradle.kts")
+          text = path.read_text()
+
+          signing = (
+              '    signingConfigs {\n'
+              '        create("release") {\n'
+              '            storeFile = file(System.getenv("KEYSTORE_PATH"))\n'
+              '            storePassword = System.getenv("KEYSTORE_PASSWORD")\n'
+              '            keyAlias = System.getenv("KEY_ALIAS")\n'
+              '            keyPassword = System.getenv("KEY_PASSWORD")\n'
+              '        }\n'
+              '    }\n'
+          )
+
+          marker = "android {\n"
+          if marker not in text:
+              raise SystemExit("no android { block in app/build.gradle.kts")
+
+          debug_signing = 'signingConfig = signingConfigs.getByName("debug")'
+          if debug_signing not in text:
+              raise SystemExit(
+                  "no debug signingConfig in buildTypes; the Flutter template changed"
+              )
+
+          text = text.replace(marker, marker + signing, 1)
+          text = text.replace(debug_signing, 'signingConfig = signingConfigs.getByName("release")')
+          path.write_text(text)
+          PY
+
+          grep -n 'signingConfigs\|getByName' flutter/android/app/build.gradle.kts
+
+      - name: Build signed release APK
+        uses: ./.github/actions/flutter-build
+        with:
+          command: flutter build apk --release --target-platform android-arm64
+          keystore_path: ${{ github.workspace }}/release.keystore
+          keystore_password: ${{ secrets.KEYSTORE_PASSWORD }}
+          key_alias: ${{ secrets.KEY_ALIAS }}
+          key_password: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f "${{ github.workspace }}/release.keystore"
+
+      - name: Locate signed APK
+        id: apk
+        run: |
+          APK=$(find flutter/build/app/outputs/flutter-apk -name "*.apk" | head -n1)
+          if [ -z "$APK" ]; then
+            echo "::error::no APK found under flutter/build/app/outputs/flutter-apk"
+            exit 1
+          fi
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Stage APK with checksum
+        run: |
+          NAME="hyoshi-${{ github.event.inputs.version }}.apk"
+          mkdir -p artifacts
+          cp "${{ steps.apk.outputs.path }}" "artifacts/${NAME}"
+          (cd artifacts && sha256sum "${NAME}" > "${NAME}.sha256")
+          cat "artifacts/${NAME}.sha256"
+
+      - name: Generate Build Attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "artifacts/hyoshi-${{ github.event.inputs.version }}.apk"
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: artifacts/
+          if-no-files-found: error
+
+  desktop:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    strategy:
+      # One platform failing should not cancel the other.
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-latest
+            build: flutter build windows --release
+            out: flutter/build/windows/x64/runner/Release
+          - platform: linux
+            os: ubuntu-latest
+            build: flutter build linux --release
+            out: flutter/build/linux/x64/release/bundle
+
+    defaults:
+      run:
+        # Git Bash on Windows, so both platforms share the same scripts.
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Shared with build.yml: toolchains, sync.sh, generated project, desktop naming. Only
+      # the version, attestation and packaging steps below are release-specific.
+      - name: Prepare the build
+        uses: ./.github/actions/desktop-prepare
+        with:
+          platform: ${{ matrix.platform }}
+
+      # Desktop bundles read their version from pubspec, and the in-app version/update check
+      # reads kAppVersion, so both get the release version before the build.
+      - name: Set app version from workflow input
+        uses: ./.github/actions/set-version
+        with:
+          version: ${{ github.event.inputs.version }}
+          bump_version_code: ${{ github.event.inputs.bump_version_code }}
+          build_number: ${{ github.run_number }}
+
+      - name: Fetch dependencies
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Build release (${{ matrix.platform }})
+        uses: ./.github/actions/flutter-build
+        with:
+          command: ${{ matrix.build }}
+
+      # Python, its prebuilt wheels and the core, next to the executable. The script starts the
+      # bundled interpreter exactly as the app does and fails the build if it cannot do real work.
+      - name: Bundle Python
+        run: python flutter/tool/bundle_desktop_python.py --platform ${{ matrix.platform }} --dest ${{ matrix.out }}
+
+      # The exe needs the DLLs, data/ and the Python folders next to it, so ship the whole
+      # Release directory. Zip, because that is what Windows users expect to unpack.
+      - name: Stage Windows build
+        if: matrix.platform == 'windows'
+        run: |
+          OUT="${{ matrix.out }}"
+          if [ ! -f "$OUT/hyoshi.exe" ]; then
+            echo "::error::hyoshi.exe not found under $OUT"
+            exit 1
+          fi
+          NAME="hyoshi-${{ github.event.inputs.version }}-windows-x64.zip"
+          mkdir -p artifacts
+          python - "artifacts/${NAME}" "$OUT" <<'PY'
+          import os
+          import sys
+          import zipfile
+
+          dest, src = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+              for root, _, files in os.walk(src):
+                  for name in files:
+                      path = os.path.join(root, name)
+                      arcname = os.path.relpath(path, src).replace(os.sep, "/")
+                      z.write(path, arcname)
+          print("wrote", dest)
+          PY
+          (cd artifacts && sha256sum "${NAME}" > "${NAME}.sha256")
+          cat "artifacts/${NAME}.sha256"
+
+      # A tarball, because upload-artifact drops the executable bit.
+      - name: Stage Linux build
+        if: matrix.platform == 'linux'
+        run: |
+          OUT="${{ matrix.out }}"
+          if [ ! -f "$OUT/hyoshi" ]; then
+            echo "::error::hyoshi binary not found under $OUT"
+            exit 1
+          fi
+          NAME="hyoshi-${{ github.event.inputs.version }}-linux-x64.tar.gz"
+          mkdir -p artifacts
+          tar -czf "artifacts/${NAME}" -C "$OUT" .
+          (cd artifacts && sha256sum "${NAME}" > "${NAME}.sha256")
+          cat "artifacts/${NAME}.sha256"
+
+      - name: Generate Build Attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "artifacts/hyoshi-*"
+
+      - name: Upload ${{ matrix.platform }} artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.platform }}
+          path: artifacts/
+          if-no-files-found: error
+
+  publish:
+    name: GitHub Release
+    needs: [android, desktop]
+    if: github.event.inputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      # One artifact per platform. Every file has its own <name>.sha256, so nothing
+      # collides when they are merged into a single folder.
+      - name: Download all release files
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "release-*"
+          merge-multiple: true
+          path: dist
+
+      - name: List release files
+        run: ls -l dist
+
+      - name: Create GitHub Release and attach builds
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version }}
+          name: ${{ github.event.inputs.version }}
+          prerelease: ${{ github.event.inputs.prerelease == 'true' }}
+          body: |
+            # ${{ github.event.inputs.version }}
+            ${{ github.event.inputs.note }}
+
+            Please open up an issue if you find any bugs!
+          files: dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

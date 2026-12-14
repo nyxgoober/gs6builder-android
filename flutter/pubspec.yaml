@@ -1,0 +1,47 @@
+name: hyoshi
+description: "Cross-platform chart builder for GridlessSekai6 - component scaffold"
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Material moved out of the SDK in Flutter 3.47.
+  material_ui: ^1.12.0
+  # MIT-licensed shader glass and navigation widgets. See docs/THIRD_PARTY.md.
+  liquid_glass_widgets: ^1.25.2
+  file_picker: ^13.4.1
+  # Wallpaper-based ("Dynamic color") scheme on Android 12+.
+  dynamic_color: ^2.1.0
+  # Persists the Settings page.
+  shared_preferences: ^2.5.3
+  # Opens the release page from "Check for updates".
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/app_icon.png
+    # LGPL-3.0 text for the Mornye-derived files; shown on the Licenses page.
+    - third_party/mornye/LICENSE
+    - third_party/mornye/COPYING
+    # SIL OFL 1.1 text for the Inter and Intern fonts.
+    - third_party/fonts/OFL.txt
+    # Texts of the bundled Python packages, CPython, Chaquopy and FFmpeg.
+    - third_party/python/licenses.json
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter_variable.ttf
+    - family: Intern
+      fonts:
+        - asset: assets/fonts/intern_variable.ttf
